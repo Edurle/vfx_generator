@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弧光 FX · 2D 特效工坊</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" width="35" height="35" fill="none" aria-hidden="true"><path fill="#a883ff" d="M2 27 18 3h12L14 27z"/><path fill="#7557ff" d="M11 33 27 9h7L18 33z"/><path fill="#eeeaff" d="M6 20 31 14 8 24z"/></svg>弧光 <b>FX</b></div>
+  <span class="sub">2D 特效工坊</span>
+  <div class="grow"></div>
+  <button id="load" class="plain" title="打开配方" aria-label="打开配方"><i data-icon="FolderOpen"></i><span>打开</span></button>
+  <input type="file" accept=".json" id="file" hidden>
+  <button id="save" class="plain" title="保存配方为 JSON" aria-label="保存配方"><i data-icon="Save"></i><span>保存配方</span></button>
+  <button id="export" class="primary"><i data-icon="Download"></i>导出</button>
+</header>
+<main>
+  <aside class="library">
+    <h2><i data-icon="Layers"></i>特效预设</h2>
+    <div id="library"></div>
+  </aside>
+  <section class="work">
+    <div id="stage" data-bg="grid">
+      <div class="dots"></div>
+      <div class="stage-top">
+        <strong id="title"></strong>
+        <div class="grow"></div>
+        <div class="bg-buttons">
+          <button data-bg="grid" title="点阵背景" aria-label="点阵背景"><i data-icon="Grid2X2"></i></button>
+          <button data-bg="dark" title="纯色暗底" aria-label="纯色暗底"><i data-icon="Moon"></i></button>
+          <button data-bg="light" title="亮色背景" aria-label="亮色背景"><i data-icon="Sun"></i></button>
+          <button data-bg="check" title="透明棋盘格" aria-label="透明棋盘格"><i data-icon="SquareDashed"></i></button>
+        </div>
+        <button id="fullscreen" aria-label="放大预览" title="放大预览"><i data-icon="Maximize"></i></button>
+      </div>
+      <canvas id="preview" width="768" height="768" aria-label="特效预览，点击播放或暂停"></canvas>
+      <div class="stage-bottom">
+        <button id="undo" title="撤销" aria-label="撤销"><i data-icon="Undo2"></i></button>
+        <button id="redo" title="重做" aria-label="重做"><i data-icon="Redo2"></i></button>
+        <div class="grow"></div>
+        <label class="seed">种子 <input type="number" id="seed" min="1" max="999999" aria-label="随机种子"></label>
+        <button id="random"><i data-icon="Dices"></i>换个变体</button>
+        <button id="compare" aria-haspopup="dialog"><i data-icon="Grid2X2"></i>对比变体</button>
+      </div>
+    </div>
+    <div class="timeline">
+      <div class="transport">
+        <button id="prev" aria-label="上一帧" title="上一帧 ←"><i data-icon="StepBack"></i></button>
+        <button id="play" aria-label="播放" title="播放 / 暂停 · 空格"><i data-icon="Play"></i></button>
+        <button id="next" aria-label="下一帧" title="下一帧 →"><i data-icon="StepForward"></i></button>
+        <span class="count"><b id="counter"></b> / 20 帧</span>
+        <div class="grow"></div>
+        <button id="loop" aria-pressed="true" title="重复预览（不影响导出）" aria-label="重复预览（不影响导出）"><i data-icon="Repeat"></i></button>
+        <select id="fps" aria-label="帧率"><option value="12">12 FPS</option><option value="16">16 FPS</option><option value="24">24 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select>
+      </div>
+      <input type="range" min="0" max="19" id="scrub" aria-label="预览帧">
+      <div id="strip" aria-label="动画帧缩略图"></div>
+    </div>
+  </section>
+  <aside class="editor">
+    <h2><i data-icon="SlidersHorizontal"></i>效果调整<div class="grow"></div><button class="plain" id="reset"><i data-icon="RotateCcw"></i>重置</button></h2>
+    <div class="params">
+      <div class="field">轮廓<label id="slash-direction" hidden><input id="reverse" type="checkbox">反向挥斩</label><label id="cycle-mode" hidden title="开启后持续流动，关闭后起势并消散。此设置影响导出。"><input id="sustain" type="checkbox">无缝循环</label></div>
+      <div id="shapes" class="choices"></div>
+      <div class="field">元素风格<label id="element-color" title="切换元素时沿用当前颜色"><input id="keep-color" type="checkbox">保留主色</label></div>
+      <div id="elements" class="choices" role="group" aria-label="元素风格"></div>
+      <div class="field">主色调 <div class="grow"></div><output id="colorName"></output></div>
+      <div class="colors" id="colors"></div>
+      <hr>
+      <div id="ranges"></div>
+      <div class="field">侵蚀纹理</div>
+      <div id="textures" class="choices"></div>
+      <small id="fallback" hidden>本地贴图未加载，正在使用程序噪声。</small>
+    </div>
+  </aside>
+</main>
+<dialog id="variants" aria-labelledby="compare-heading">
+  <div class="compare-top">
+    <h2 id="compare-heading"><i data-icon="Grid2X2"></i>变体对比</h2>
+    <span id="compare-effect"></span>
+    <div class="grow"></div>
+    <button id="compare-close" class="plain" aria-label="关闭对比"><i data-icon="X"></i></button>
+  </div>
+  <div class="compare-tools">
+    <div class="locks" role="group" aria-label="锁定原版参数">
+      <span>锁定<span>原版</span></span>
+      <label><input type="checkbox" id="lock-shape">轮廓</label>
+      <label><input type="checkbox" id="lock-color">主色</label>
+      <label title="保留原版的力度、方向和挥斩方向"><input type="checkbox" id="lock-motion">动作</label>
+    </div>
+    <div class="grow"></div>
+    <button id="batch-back" title="上一组" aria-label="上一组"><i data-icon="Undo2"></i></button>
+    <button id="batch-next"><i data-icon="Shuffle"></i>换一组</button>
+  </div>
+  <div id="candidates" role="group" aria-label="选择变体"></div>
+  <div class="compare-bottom">
+    <div class="transport">
+      <button id="compare-play" aria-label="同步播放" title="同步播放或暂停 · 空格"><i data-icon="Play"></i></button>
+      <span class="count"><b id="compare-counter"></b> / 20 帧</span>
+      <input type="range" min="0" max="19" id="compare-scrub" aria-label="同步预览帧">
+    </div>
+    <button id="compare-cancel" class="plain">取消</button>
+    <button id="compare-apply" class="primary">应用变体</button>
+  </div>
+</dialog>
+<dialog id="dialog">
+  <form id="output">
+    <h2>导出特效<div class="grow"></div><button type="button" id="close" aria-label="关闭"><i data-icon="X"></i></button></h2>
+    <label>格式<select id="format"><option value="sheet">精灵图 · PNG（5 列 × 4 行）</option><option value="zip">PNG 序列帧 · ZIP</option><option value="frame">当前帧 · PNG</option></select></label>
+    <label>单帧尺寸<select id="res"><option value="256">256 × 256</option><option value="512" selected>512 × 512</option><option value="1024">1024 × 1024</option></select></label>
+    <p id="info"></p>
+    <button type="submit" class="primary" id="go">导出文件</button>
+  </form>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<script src="src/icons.js"></script>
+<script src="src/local-textures.js"></script>
+<script src="src/slash.js"></script>
+<script src="src/impact.js"></script>
+<script src="src/energy.js"></script>
+<script src="src/elements.js"></script>
+<script src="src/fluids.js"></script>
+<script src="src/water.js"></script>
+<script src="src/ice.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/export.js"></script>
+<script src="src/variants.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
