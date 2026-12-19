@@ -19,7 +19,7 @@ console.log(dir);
   await shot('desktop');
   assert.deepEqual(errors,[]);
   const examples=await page.evaluate(()=>{
-    const c=document.createElement('canvas');c.width=1750;c.height=700;
+    const c=document.createElement('canvas');c.width=1750;c.height=350*Math.ceil(FX.names.length/5);
     const d=c.getContext('2d');d.fillStyle='#0b0b14';d.fillRect(0,0,c.width,c.height);
     const art=document.createElement('canvas');art.width=art.height=512;
     FX.names.forEach((name,i)=>{
@@ -65,8 +65,8 @@ console.log(dir);
   await page.click('#reset');
   await page.waitForTimeout(140);
   assert.equal(await snapshot()===initial,true);
-  assert.equal(await page.locator('#library button').count(),10);
-  for(let i=0;i<10;i++)await page.locator('#library button').nth(i).click();
+  assert.equal(await page.locator('#library button').count(),13);
+  for(let i=0;i<13;i++)await page.locator('#library button').nth(i).click();
   await page.locator('#library button').first().click();
   await page.click('#play');await page.waitForTimeout(135);await page.click('#play');
   await page.locator('#strip button').nth(2).click();
@@ -177,9 +177,9 @@ console.log(dir);
     assert.ok(track[2]>track[1] && track[3]>track[2] && track[5]>track[3],String(track));
   }
   console.log('Slash sweep and reverse playback recipe checks passed');
-  for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice']]){
+  for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice'],[10,'flame-loop'],[11,'wind-loop'],[12,'missile']]){
     await page.locator('#library button').nth(type).click();
-    const loopable=[4,5,7,8].includes(type);
+    const loopable=[4,5,7,8,10,11].includes(type);
     assert.equal(await page.isVisible('#sustain'),loopable);
     await download('#save',id+'.json');
     const file=path.join(dir,id+'.json');
@@ -224,7 +224,7 @@ console.log(dir);
       }
       return sum/a.length;
     }
-    for(const type of [3,4,5,6,7,8,9])for(const shape of [0,1,2]){
+    for(const type of [3,4,5,6,7,8,9,10,11,12])for(const shape of [0,1,2]){
       const recipe={...FX.initial,type,shape,color:FX.defaultColors[type],glow:0,sustain:FX.supportsLoop(type)};
       function render(i,override={}){
         FX.draw(c,{...recipe,...override},i);
@@ -232,6 +232,21 @@ console.log(dir);
       }
       const samples=Array.from({length:20},(_,i)=>render(i));
       if(render(19,{sustain:false}).some(x=>x))throw Error('one-shot ending');
+      if(type===12){
+        // A projectile must travel across the frame. A growing sprite
+        // with a stationary centre would also pass an area-only test.
+        const centers=[2,6,10].map(frame=>{
+          let sum=0,mass=0;
+          for(let i=3;i<samples[frame].length;i+=4){
+            const alpha=samples[frame][i];
+            sum+=((i>>2)%c.width)*alpha;
+            mass+=alpha;
+          }
+          return sum/mass;
+        });
+        if(!(centers[1]>centers[0]+10&&centers[2]>centers[1]+10))
+          throw Error('Missile path '+shape+' failed: '+centers);
+      }
       if(type===9){
         // Check actual ice coverage without the halo. A solid growth
         // phase is followed by a reduced silhouette and residual chips.
@@ -282,7 +297,7 @@ console.log(dir);
   for(const row of motion){
     assert.ok(row.min>0&&row.ratio>.45&&row.ratio<1.65&&row.discontinuity<.06,JSON.stringify(row));
   }
-  console.log('Energy, fluid and ice controls, recipes, frame order and twelve loop seams passed');
+  console.log('Effect controls, recipes, frame order and eighteen loop seams passed');
   await page.waitForTimeout(200);
   await page.setViewportSize({width:1024,height:710});
   await shot('laptop');
@@ -290,8 +305,10 @@ console.log(dir);
   assert.ok(await page.evaluate(()=>{
     const colors=document.querySelector('#colors');
     const widths=Array.from(colors.children,node=>node.getBoundingClientRect().width);
-    return colors.scrollWidth<=colors.clientWidth&&Math.max(...widths)-Math.min(...widths)<1;
-  }),'colour swatches must fit and remain equally sized');
+    const library=document.querySelector('#library');
+    return library.scrollHeight<=library.clientHeight&&
+      colors.scrollWidth<=colors.clientWidth&&Math.max(...widths)-Math.min(...widths)<1;
+  }),'presets and colour swatches must fit on a narrow screen');
   await page.setViewportSize({width:375,height:800});
   await shot('mobile');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
