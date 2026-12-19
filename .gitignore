@@ -1,0 +1,57 @@
+# ---- 操作系统 ----
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE.BIN/
+*~
+.directory
+.Trash-*
+
+# ---- 编辑器 / IDE ----
+.idea/
+.vscode/
+.fleet/
+*.swp
+*.swo
+*.swn
+*.sublime-workspace
+*.sublime-project
+
+# ---- 日志 / 临时文件 ----
+*.log
+logs/
+*.tmp
+*.bak
+*.orig
+
+# ---- 环境变量 / 密钥（示例文件除外）----
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# ---- 依赖 / 构建产物 ----
+node_modules/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+target/
+
+# ---- 测试 / 静态检查缓存 ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.nyc_output/
+coverage/
