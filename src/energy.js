@@ -89,6 +89,163 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     stroke(width*1.22,main);
     stroke(width*.88,hot?white:light);
   }
+  // The main bends stay anchored. Pinch the stroke between them and
+  // displace the finer kinks as the current passes.
+  function paintedLightning(){
+    const y=118,rand=random(seed+927),mirror=rand()<.5?-1:1;
+    const pulse=[.12,.17,.22,.46,1.23,1,.43,.16,.76,.39,.24,.14,.095,.05][frame]||0;
+    const age=clamp((frame-3)/16);
+    const hit=pulse,charge=(.64+.53*force)*pulse;
+    const edge=tint(-cool*30,64);
+    const leader=[[19,-224,0],[-36,-161,17],[-17,-163,11],[-33,-109,22],[36,-88,13],
+      [-11,-16,21],[9,-18,11],[-19,54,18],[0,y,5]];
+    const flanks=[[38,-157,0],[-7,-106,15],[11,-99,7],[-24,-47,14],[14,-36,9],
+      [-9,5,15],[5,8,7],[-11,59,15],[0,y,3]];
+    c.scale(.83+.19*force,.83+.19*force);
+    // Every pass uses the same vertices. With the centreline fixed,
+    // the rebound can run up the channel cleared by the descending tip.
+    function stroke(points,power,sign){
+      if(power<.009)return;
+      const line=(factor,shift,color)=>{
+        const left=[],right=[];
+        for(let i=0;i<points.length;i++){
+          const [x,h,w]=points[i],d=w*power*sign;
+          const [X,H]=points[Math.min(points.length-1,i+1)], [A,B]=points[Math.max(0,i-1)];
+          const a=Math.atan2(H-B,X-A);
+          left.push([x+d*(shift-factor)*sin(a),h-d*(shift-factor)*cos(a)]);
+          right.push([x+d*(shift+factor)*sin(a),h-d*(shift+factor)*cos(a)]);
+        }
+        poly(left.concat(right.reverse()),color);
+      };
+      line(.91,.08,shadow);
+      line(.74,.04,main);
+      line(.56,-.04,edge);
+      line(.38,-.09,white);
+    }
+    function channel(side){
+      const sign=side||mirror;
+      const timer=side?frame-(side<0?1:2):frame;
+      if(timer<0)return;
+      const power=side?(.48*charge+(timer===4?.43:0)):charge;
+      const jitter=random(seed+side*613+113);
+      const path=(side?flanks:leader).map(([x,h,w],i)=>{
+        const X=x*(.75+warp*.58)+(jitter()-.5)*(9+30*warp)+flow(x,h)*22;
+        const flick=warp*(frame<7?6:24)*sin(frame*1.7+i*4);
+        const surge=clamp(1-abs(h-y+108*(timer-3))/107);
+        const erosion=clamp(1-er*grain(x,h)*age*1.82);
+        return [side*108+(h===y?0:sign*(X+flick)),h,w*(1+.53*surge)*erosion];
+      });
+      const reach=clamp((timer+.68)/3.68)*(path.length-1);
+      const start=Math.floor(smooth(timer,9,14)*(path.length-1));
+      const line=path.slice(start,Math.floor(reach)+1);
+      if(reach%1){
+        const [x,h]=line.at(-1),[X,H]=path[line.length];
+        line.push([x+(X-x)*(reach%1),h+(H-h)*(reach%1),0]);
+      }
+      if(line.length<2||!power)return;
+      if(!side&&kind===1){
+        for(const [j,direction,len,fall] of [[1,-1,123,135],[4,1,155,121],[5,-1,166,89]]){
+          if(j<start||reach<=j)continue;
+          const fork=random(seed+j*427);
+          const advance=clamp((reach-j)*.62),[x,h]=path[j];
+          const dx=sign*direction*len*advance,dy=fall*advance;
+          const split=.28+warp*.33*fork();
+          const points=[[0,0,10],[.32,.17,7],[.24,split,9],[.64,.45,5],
+            [.57,.64,7],[.88,.77,3],[.83,.84,4],[1,1,0]].map(([u,v,w],i)=>
+              [x+dx*u,h+dy*(v+(i?warp*(fork()-.5)*.32:0)),w]);
+          const k=advance*power**.69*(.95+.17*sin(j+frame*2));
+          stroke(points,k,sign);
+          const [x2,y2]=points[2];
+          arc([[x2,y2,1.2],[x2+dx*.12,y2+dy*.21,.81],[x2+dx*.08,y2+dy*.21,.54],
+            [x2+dx*.18,y2+dy*.45,0]],2.9*k);
+          const [a,b]=points[3];
+          arc([[a,b,1],[a+.09*dx,b-.17*dy,.8],[a+.1*dx,b-.11*dy,.54],[a+.27*dx,b-.15*dy,0]],2.7*k);
+          if(advance<1)spark(...points.at(-1).slice(0,2),.4,17*k,4*k,white);
+        }
+      }
+      for(let i=0;i<line.length-1;i++){
+        const [x,h,w]=line[i],[X,H]=line[i+1];
+        aura(x,h,63,main,power*.54);
+        if(i%2===0&&w){
+          const d=sign*(i%4?-1:1)*w*power;
+          poly([[x,h],[x+d*1.86,h-7],[X,H],[x+d*.63,h+7]],main);
+          const k=sign*(24+16*warp*sin(i+frame));
+          arc([[x,h,0],[x+k,h+7,.75],[x+.48*k,h+16,.52],[X,H,0]],2.81*power,false,false);
+        }
+        if(el&&i%2)el.emit(i+start+side*11,x,h,sign>0?.3:PI-.3,w*power*2.16);
+      }
+      const trunk=[line[0]];
+      for(let i=1;i<line.length;i++){
+        const [x,h,w]=line[i-1],[X,H,W]=line[i];
+        const bend=sign*(.11+.15*warp)*cos(seed+13*(start+i)+frame*.41);
+        trunk.push([x+.53*(X-x)+(H-h)*bend,h+.53*(H-h)-(X-x)*bend,(w+W)*.24],line[i]);
+      }
+      if(timer===4){
+        // A one-frame double edge runs back up the struck path.
+        c.save();c.translate(sign*10,0);stroke(trunk,power*1.18,sign);c.restore();
+      }
+      stroke(trunk,power,sign);
+      const [tx,ty]=line.at(-1);
+      if(timer<3||side){
+        aura(tx,ty,64,main,1.44*power);
+        spark(tx,ty,.16,timer<3?26:67*power,6,white);
+      }
+      if(timer===4||timer===5){
+        const [x,h]=path[3];
+        spark(x,h,-.15,side?24:47,4,white,.5);
+      }
+    }
+    if(kind===2){channel(-1);channel(1)}
+    channel(0);
+    if(frame<3)return;
+    c.translate(0,y);
+    const wave=1-(1-age)**3,span=(143+65*force)*wave;
+    aura(0,0,122,main,1.41*hit);
+    // A low shock front outruns the sparks, leaving a broken rim.
+    for(let j=0;j<6;j++){
+      const a=j*PI/3+.23;
+      const cut=clamp(1-er*grain(j*38,age*93)*age*2);
+      const k=(1-age)*cut;
+      crescent(span,span*.23,a,cut,16*k,main);
+      crescent(span,span*.23,a,.92*cut,8*k,pale);
+    }
+    for(let i=0;i<7;i++){
+      const side=i%2?1:-1;
+      const len=side*(55+73*rand())*hit,h=-(19+77*rand())*hit;
+      const k=hit*(6+13*rand());
+      poly([[0,7],[len*.39,h*.22],[len*.32,h*.13-k],[len,h],[len*.54,h*.19],[len*.69,h*.11],[0,12]],main);
+      poly([[0,3],[len*.43,h*.18-k*.39],[len*.94,h*.9],[len*.45,h*.16]],white);
+    }
+    for(let i=0;i<32;i++){
+      const u=clamp((age-rand()*.11)*(1+rand()*.39));
+      const a=rand()*1.44,side=i%2?1:-1,L=(77+rand()*136)*(.64+.49*force);
+      const x=side*cos(a)*L*(2-u)*u,h=-sin(a)*L*1.81*u+u*u*157;
+      const k=sin(PI*u)**.54*clamp(1-er*grain(x,h)*u);
+      const theta=Math.atan2(157*u-.9*L*sin(a),side*L*cos(a)*(1-u));
+      spark(x,h,theta,k*(7+rand()**2*29),3*k,i%3?edge:white,i%4?.21:.74);
+      if(i%5===0)arc([[x,h,0],[x+side*k*16,h+k*6,1],[x+side*k*9,h+k*13,.7],[x+side*k*32,h+k*23,0]],3*k);
+    }
+    if(el)el.rim(span*.46,7,94*hit);
+    if(frame===4){
+      for(let i=0;i<4;i++){
+        crescent(96,78,i*PI/2,1.39,13,main);
+        crescent(96,78,i*PI/2,1.19,7,white);
+      }
+      spark(0,0,-.32,189,11,white,.55);
+    }
+    for(const s of [-1,1]){
+      c.save();c.scale(s,1);
+      const flare=hit*(s>0?1:.83);
+      const points=[[0,4],[24,-69],[25,-38],[79,-92],[56,-46],[82,-49],[39,-12],[134,-29],[55,3],[74,9],[14,12]];
+      for(const [scale,color] of [[1,main],[.81,edge],[.66,white]]){
+        poly(points.map(([x,h])=>[x*flare*scale,h*flare*scale]),color);
+      }
+      c.restore();
+    }
+    disk(0,0,hit*27,white);
+    spark(0,0,-.04,183*hit,9*hit,white,.23);
+    aura(0,0,87,white,.87*hit);
+  }
   function lightning(){
     const y=124,pulse=[.12,.15,.18,.38,1.25,1,.54,.31,.76,.42,.26,.18,.13,.07,.04][frame]||0;
     const travel=clamp((frame+.6)/3.6),age=clamp((frame-3)/16);
@@ -532,7 +689,8 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     }
   }
   c.rotate(p.angle*PI/180);
-  if(p.type===3)lightning();
+  if(p.type===3&&p.ink)paintedLightning();
+  else if(p.type===3)lightning();
   else if(p.type===4)orb();
   else vortex();
 }
