@@ -14,7 +14,7 @@
 
 ## 手绘实验
 
-选择环爆、月斩、打击、雷击、能量球、旋涡、爆炸、烟雾、液体、冰或火焰，在“轮廓”下勾选“手绘实验”。暂停在第 6 帧切换开关，就能对照同一个种子、颜色和动作。开关默认关闭。未开启手绘的配方保持原样，已保存 `ink: true` 的配方会使用新版手绘效果，导出文件名带有 `-ink`。
+下表中的 13 种预设都支持手绘风格。选中预设后，在“轮廓”下勾选“手绘实验”。暂停在第 6 帧切换开关，就能对照同一个种子、颜色和动作。开关默认关闭。未开启手绘的配方保持原样，已保存 `ink: true` 的配方会使用新版手绘效果，导出文件名带有 `-ink`。
 
 ![燃烧、飞溅和弦月的同参数对比，上排原版，下排手绘实验](examples/ink-trial.gif)
 
@@ -31,8 +31,18 @@
 | [液体](examples/ink-liquid.gif) | 泡沫随水流移动。卷浪向前翻落，撞到水面后向两侧弹起。 | [飞溅](examples/liquid-ink.json) · [卷浪](examples/liquid-ink-wave.json) |
 | [冰](examples/ink-ice.gif) | 亮带沿长切面掠过，冰晶沿裂纹分开。地刺从两侧开始碎裂。 | [地刺](examples/ice-ink.json) |
 | [火焰](examples/ink-flame.gif) | 焰心和外焰一起摆动，小火舌从两侧脱离。关闭无缝循环可以看余焰离开喷口。 | [喷火循环](examples/flame-ink-loop.json) |
+| [风](examples/ink-wind.gif) | 风刃交错扫过，疾风卷起叶片，龙卷风的风带从地面向上翻卷。 | [疾风循环](examples/wind-ink-loop.json) |
+| [飞弹](examples/ink-missile.gif) | 火球拖出分叉的焰尾，穿刺弹掠过两道气环，追踪弹先后命中同一位置。 | [穿刺弹](examples/missile-ink.json) |
 
 上方对比动图以 14 FPS 播放。另有[两版手绘效果对照](examples/ink-revision.gif)，上排是初版，下排是新版，种子、颜色和动作参数相同。
+
+### 手绘风与飞弹
+
+打开[疾风配方](examples/wind-ink-loop.json)，看叶片顺着风向翻转。切换到“风刃”，提高“破碎”会加深刃背的缺口。切换到“龙卷风”，可以看到短风带从落点卷起，绕着风柱向上移动。关闭“无缝循环”可查看[单次起势与消散](examples/ink-wind-missile-shot.gif)。
+
+打开[穿刺弹配方](examples/missile-ink.json)，在第 6 帧暂停，用方向键观察弹尖离开后两道气环如何原地扩张。改选“追踪弹”，三枚飞弹会错时沿预设曲线汇聚，命中后各自的尾迹沿原路收回。飞弹仅支持单次动作，导出后不会实时追踪目标。动图以 14 FPS 播放，配方保留 24 FPS。
+
+![上排为循环播放的风刃、疾风、龙卷风，下排为单次动作火球、穿刺弹、追踪弹](examples/ink-wind-missile.gif)
 
 ### 手绘能量球与旋涡
 
@@ -300,7 +310,7 @@
 
 ## 验证
 
-安装 playwright-core 并提供可执行的 Chromium 路径后运行 `BROWSER=/路径/chrome node tests/check.cjs`。浏览器测试覆盖配方、控制项、动作、循环接缝、变体锁定、历史回退和应用后的画面一致性。使用 `python3 tests/exports.py 临时目录` 检查环爆，再分别对临时目录下的 `hit`、`slash`、`lightning`、`orb-loop`、`vortex-loop`、`explosion`、`smoke-loop`、`liquid`、`ice`、`flame-loop`、`wind-loop`、`missile`、`teleport`、`sigil-loop`、`shield`、`shield-spawn`、`shield-idle-loop`、`shield-hit`、`shield-break`、`rock`、`nature`、`heal-loop`、`shadow-loop`、`gunfire`、`trail`、`slash-fire`、`hit-ice`、`orb-volt-loop`、`ring-ink`、`slash-ink`、`hit-ink`、`lightning-ink`、`orb-ink-loop`、`vortex-ink-loop`、`explosion-ink`、`smoke-ink-loop`、`liquid-ink`、`ice-ink`、`flame-ink-loop` 子目录执行同一命令，核对透明边距、ZIP 校验与三个导出格式的像素一致性。测试临时目录也包含桌面、窄屏、移动端截图及预设总览。
+安装 playwright-core 并提供可执行的 Chromium 路径后运行 `BROWSER=/路径/chrome node tests/check.cjs`。浏览器测试覆盖配方、控制项、动作、循环接缝、变体锁定、历史回退和应用后的画面一致性。使用 `python3 tests/exports.py 临时目录` 检查环爆，再分别对临时目录下的 `hit`、`slash`、`lightning`、`orb-loop`、`vortex-loop`、`explosion`、`smoke-loop`、`liquid`、`ice`、`flame-loop`、`wind-loop`、`missile`、`teleport`、`sigil-loop`、`shield`、`shield-spawn`、`shield-idle-loop`、`shield-hit`、`shield-break`、`rock`、`nature`、`heal-loop`、`shadow-loop`、`gunfire`、`trail`、`slash-fire`、`hit-ice`、`orb-volt-loop`、`ring-ink`、`slash-ink`、`hit-ink`、`lightning-ink`、`orb-ink-loop`、`vortex-ink-loop`、`explosion-ink`、`smoke-ink-loop`、`liquid-ink`、`ice-ink`、`flame-ink-loop`、`wind-ink-loop`、`missile-ink` 子目录执行同一命令，核对透明边距、ZIP 校验与三个导出格式的像素一致性。测试临时目录也包含桌面、窄屏、移动端截图及预设总览。
 
 ## 实现顺序
 

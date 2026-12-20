@@ -313,6 +313,150 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
     }
     c.restore();
   }
+  // Keep one continuous cutting edge. Only the trailing side breaks up,
+  // with a second, thinner strand lifting off as the air accelerates.
+  function windStroke(id,at,width,side=1,back=false){
+    const q=id*4.9+seed;
+    const line=curve(at,width,100);
+    const face=[],slip=[];
+    line.forEach(([x,y,nx,ny],j)=>{
+      const u=j/100;
+      const gust=sin(11*u-2*t+q);
+      const scar=er*grain(87*u+19*id,34+14*cos(5*u-t));
+      const cut=clamp(.76*scar+.43*max(0,sin(27*u-3*t+q))**6);
+      const d=side*(.36*cut-.12*gust);
+      face.push([x+nx*d,y+ny*d,side*nx*(1-d*side),side*ny*(1-d*side)]);
+      const lift=1.19+.56*gust,thin=.21*max(0,1-cut)*(.5+.5*gust);
+      slip.push([x-side*lift*nx,y-side*lift*ny,nx*thin,ny*thin]);
+    });
+    c.save();
+    if(back)c.globalAlpha*=.47;
+    band(face,-1.15,1,deep);
+    band(face,-.8,1,main);
+    band(face,-.29,.94,light);
+    band(face,.34,.97,white);
+    band(slip,-1,1,pale);
+    c.restore();
+  }
+
+  function paintedWind(){
+    const blade=kind===0,twister=kind===2,rand=stream(86);
+    const taper=u=>max(0,sin(PI*u))**.78;
+    const foot=h=>(1-h)*(49+32*warp)*sin(4.8*h-2*t+seed);
+    if(blade){
+      // Each new blade overtakes the fading edge of the previous one.
+      // On release, the thin lower point follows through after the top.
+      for(let j=2;j>=0;j--){
+        const age=wrap(tauFrame+j/3+.16);
+        const life=sin(age*PI)**1.35*heat;
+        const a=-.26+.46*(age-.5)+.11*sin(seed+j);
+        const reach=(164+25*sin(PI*age))*rise;
+        const at=u=>{
+          const v=end*.53+u*(1-.53*end);
+          const theta=-1.54+v*(2.77+.24*sin(t+j));
+          const x=-209+176*age+reach*1.14*cos(theta)+98*end;
+          const y=reach*sin(theta)+14*warp*sin(5*v+t+seed);
+          return [x*cos(a)-y*sin(a),x*sin(a)+y*cos(a)];
+        };
+        windStroke(j,at,u=>(31+13*sin(u*5+seed+t))*life*taper(u),-1);
+        const cut=curve(u=>{
+          const [x,y]=at(.1+.77*u);
+          return [x+14+54*taper(u)*life,y-9];
+        },u=>4*life*taper(u));
+        band(cut,-1,1,light);
+        for(let i=0;i<3;i++){
+          const [x,y]=at(.29+i*.22);
+          emit(3*j+i,x,y,a+(i-1)*.69,63*life);
+          if(i===1)glow(x,y,89,main,.72*life);
+        }
+      }
+    }else if(!twister){
+      // The stream and the coil share a horizontal tangent at the join.
+      // In a single gust the leading point draws the curl, then the tail
+      // catches up along the same path.
+      for(const j of [1,2,0]){
+        const q=seed+j*2.43,side=j===2?1:-1;
+        const r=(j===0?64:j===1?32:41)*(1+.14*sin(q+t));
+        const X=(j===0?118:j===1?42:77)+24*cos(t+q);
+        const Y=(j===0?8:j===1?-87:69)+16*sin(t+q);
+        const swell=(j===0?30:16)*(1+.22*cos(q+t*2));
+        const at=u=>{
+          const v=min(1,u/.59);
+          const a=max(0,(u-.59)/.41)*(6.48+.66*cos(q+t));
+          const curl=r*(1-.126*a*smooth(a,0,1.34));
+          const bend=(1-v)**2*(23+54*warp)*sin(6*v-2*t+q);
+          return [-217+(X+217)*v+curl*sin(a),Y+bend+side*(r-curl*cos(a))];
+        };
+        const from=end*.92,to=rise;
+        const point=u=>at(from+(to-from)*u);
+        windStroke(j,point,u=>{
+          const v=from+(to-from)*u;
+          return swell*heat*taper(u)*(.78+.29*sin(10*v-2*t+q))*(1-.69*smooth(v,.5,1));
+        },side);
+        const wisp=curve(u=>{
+          const [x,y]=point(.55*u);
+          return [x-8,y-side*(swell+13)*taper(u)*(1-end)];
+        },u=>3*heat*taper(u));
+        band(wisp,-1,1,j?pale:main);
+        const v=wrap(tauFrame+.27*j);
+        glow(...point(.62),r*1.47,main,.55*heat);
+        emit(j,...point(.63),side*.53,56*heat);
+        emit(j+3,...point(v),side*.18,47*heat*taper(v));
+      }
+    }else{
+      // Open ascending helix. The far side shows through the gaps between
+      // turns. The last turn unwinds upwards after the foot leaves the ground.
+      const helix=(h,a)=>{
+        const radius=21+158*h**1.63;
+        const y=179-318*h;
+        return [foot(h)+radius*cos(a),y+radius*.31*sin(a)+warp*14*cos(2*a-t+h*7)];
+      };
+      for(const back of [true,false]){
+        for(let j=0;j<5;j++){
+          const v=wrap(tauFrame+j/5);
+          const k=smooth(v,0,.14)*(1-smooth(v,.84,1))*heat;
+          const h=end*.79+(1-end*.79)*rise*v;
+          const at=u=>helix(clamp(h+(u-.5)*.186),PI*(u+(back?1:0)));
+          windStroke(j+6,at,u=>(14+15*h)*k*taper(u),-1,back);
+          if(!back){
+            const edge=curve(u=>helix(clamp(h-.037+(u-.5)*.186),PI*u),u=>3*k*taper(u));
+            band(edge,-1,1,pale);
+            emit(j,...at(.24),PI-.42,62*k);
+          }
+        }
+      }
+      for(let i=0;i<2;i++){
+        const top=curve(u=>helix((.98-.077*i)*rise,seed+2*t+i*PI+4.94*u),
+          u=>heat*(i?8:15)*taper(u),80);
+        band(top,-1,1,main);band(top,-.35,.72,white);
+        const root=curve(u=>{
+          const a=3.81*u+2*t+i*PI,h=u*u*.15*rise;
+          const r=12+(1-u)**2*(67+17*i);
+          return [foot(h)+r*cos(a),175-318*h+.19*r*sin(a)];
+        },u=>heat*(1-end)*9*taper(u));
+        band(root,-1,1,main);band(root,-.51,.22,white);
+      }
+    }
+    // The two faces of each leaf exchange the light as it rolls over.
+    for(let i=0;i<23;i++){
+      const v=wrap(tauFrame+rand()),q=rand()*tau;
+      const u=v*rise+end*(1-v),turn=q+tau*u*2;
+      const a=q+u*8;
+      const x=twister?foot(u)+(56+157*u)*cos(a):411*(u-.5);
+      const y=twister?175-329*u+39*sin(a):(rand()-.5)*277+(20+warp*26)*sin(6*u+q);
+      const k=taper(v)*heat*clamp((232-hypot(x,y))/32);
+      const size=(8+12*rand())*k;
+      if(i>8||blade){
+        spark(x,y,twister?-.65*sin(a):-.13,2*size,size*.11,i%2?main:pale);
+      }else{
+        c.save();c.translate(x,y);c.rotate(.49*cos(6*u+q)+.4*sin(turn));
+        c.scale(size,size*cos(turn));
+        c.beginPath();c.moveTo(-1,0);c.quadraticCurveTo(-.26,-.84,1,-.17);
+        c.quadraticCurveTo(.14,.72,-1,0);c.fillStyle=main;c.fill();
+        poly([[-1,0],[.1,-.34],[1,-.17]],light);c.restore();
+      }
+    }
+  }
   function wind(){
     const rand=stream(36);
     // Torn edges move along the stroke. The shorter highlight is drawn
@@ -439,6 +583,190 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
       spark(x,y,a,size,size*(i%4?.085:.32),i%3?main:white);
     }
   }
+  function paintedMissile(){
+    const fireball=kind===0,lance=kind===1,seeking=kind===2;
+    const rim=tint(-34,48),amber=tint(8,60);
+    const duration=fireball?12:lance?10.7:11;
+    const start=seeking?-139:-142,target=fireball?182:lance?169:154;
+    const progress=v=>v*(1+(lance?.57:fireball?.38:.21)*(1-v));
+
+    // The bullet leaves pressure waves behind at two fixed crossings.
+    // Each wave grows outward even after the point is far downrange.
+    function shock(crossing){
+      const x=start+(target-start)*progress(crossing/duration);
+      const u=ramp(f+.76-crossing,0,6.7);
+      if(!u||u>=1)return;
+      const k=sin(PI*u)**.68,r=30+98*(1-(1-u)**2);
+      for(const side of [-1,1]){
+        const ring=curve(v=>{
+          const a=(v-.5)*PI;
+          return [x+side*r*.32*cos(a),r*sin(a)];
+        },v=>sin(PI*v)**.7*k*(side>0?9:4));
+        band(ring,-1,1,main);band(ring,-.54,.42,white);
+        const echo=ring.map(([X,Y,nx,ny])=>[X-13*k,Y*1.08,nx*.21,ny*.21]);
+        band(echo,-1,1,light);
+      }
+    }
+
+    function head(k,j){
+      c.scale(k,k);
+      if(fireball){
+        // The leading edge stays round. Two flickering cuts in its wake
+        // carry the shape of the fireball back into the flame.
+        for(const [scale,color] of [[1.08,rim],[1,main],[.83,amber],[.67,light],[.54,white]]){
+          const flick=14*sin(3*t+seed+scale*4);
+          c.save();c.scale(scale,scale);
+          c.beginPath();c.moveTo(59,0);
+          c.bezierCurveTo(55,-54,-12,-78,-72,-43+flick);
+          c.lineTo(-46,-42);c.quadraticCurveTo(-59,-19,-103,-22);
+          c.lineTo(-72,-11);c.lineTo(-113,6+flick);
+          c.quadraticCurveTo(-64,3,-49,29);
+          c.lineTo(-92,38);c.bezierCurveTo(-48,26,32,99,59,0);
+          c.fillStyle=color;c.fill();c.restore();
+        }
+        const brow=curve(u=>{
+          const a=3.3*u-1.86;return [65*cos(a),64*sin(a)];
+        },u=>4*sin(u*PI));
+        band(brow,-1,1,pale);
+      }else if(lance){
+        // The origin is the actual point of the spear.
+        poly([[0,0],[-107,-36],[-89,-16],[-204,0],[-89,16],[-107,36]],rim);
+        poly([[0,0],[-98,-29],[-81,-12],[-184,0],[-81,12],[-98,29]],main);
+        poly([[0,0],[-88,-20],[-67,-8],[-171,0],[-66,4]],white);
+        poly([[0,0],[-69,8],[-92,23]],light);
+        spark(-73,0,PI/2,59,6,white);
+      }else{
+        const l=65+9*cos(2*t+j);
+        for(const [scale,color] of [[1.09,rim],[1,main],[.72,light],[.5,white]]){
+          c.save();c.scale(scale,scale);
+          c.beginPath();c.moveTo(35,0);
+          c.quadraticCurveTo(-4,-47,-l,-23);
+          c.quadraticCurveTo(-33,-20,-l*1.44,1);
+          c.bezierCurveTo(-24,-4,-53,56,35,0);
+          c.fillStyle=color;c.fill();c.restore();
+        }
+        spark(10,0,0,49,7,white);
+      }
+      glow(lance?-63:0,0,fireball?115:88,main,.86);
+    }
+
+    function contact(x,y,hit,j,heading){
+      const rand=stream(131+j);
+      const u=ramp(hit,0,seeking?5.8:lance?9.4:8.2),burst=1-(1-u)**3;
+      const hot=1-smooth(hit,.45,seeking?2.4:3.1);
+      const size=seeking?.74:1;
+      c.save();c.translate(x,y);c.scale(size,size);
+      for(let i=0;i<23;i++){
+        const a=i*tau/23+rand()*.37;
+        const R=(51+94*rand())*burst;
+        const X=cos(a)*R,Y=sin(a)*R+u*u*28;
+        const k=(1-u)*clamp((235-hypot(x+X*size,y+Y*size))/34);
+        const length=(14+53*rand())*k;
+        spark(X,Y,a+u*.61,length,8*k,main);
+        spark(X,Y,a+u*.61,length*.72,4*k,pale);
+      }
+      if(hot){
+        const rays=fireball?7:4;
+        c.rotate(heading+(seeking?.66:0));
+        glow(0,0,124,main,hot);
+        for(const [scale,color] of [[1,rim],[.92,main],[.72,white]]){
+          const pts=[];
+          for(let i=0;i<rays;i++){
+            const a=i*tau/rays+.12*sin(seed+i);
+            const L=hot*scale*(i%2?103:fireball?71:57);
+            const w=(fireball?39:29)*hot*scale**2;
+            pts.push([L*cos(a),L*sin(a)],[w*cos(a+PI/rays),w*sin(a+PI/rays)]);
+          }
+          poly(pts,color);
+        }
+      }
+      c.restore();
+    }
+
+    if(lance){
+      shock(2.13);
+      shock(4.94);
+    }
+    for(let j=seeking?2:0;j>=0;j--){
+      const age=f+.76-j*1.5;
+      if(age<=0)continue;
+      const u=clamp(age/duration),hit=max(0,age-duration);
+      const launch=smooth(age,0,seeking?2.25:3.45);
+      const k=launch*(j?.8:1),charge=k*(1-smooth(hit,0,1.55));
+      // Noise on the trajectory is locked to flight time, so earlier
+      // positions don't wobble when the head moves to the next frame.
+      const at=v=>{
+        const x=start+(target-start)*progress(v);
+        const arc=sin(PI*v);
+        const bow=[-1,.99,.11][j];
+        const y=seeking?([-29,32,0][j]*(1-v)+bow*(107+67*warp)*arc+20*sin(2*PI*v+j)*arc):
+          fireball?-37*arc:0;
+        const bend=warp*(noise('17_NR',49*v+34*seed,31*j)-.5);
+        return [x,y+(lance?0:bend*19*arc)];
+      };
+      const angle=v=>{
+        const [x,y]=at(v),[X,Y]=at(v-.001);
+        return atan2(y-Y,x-X);
+      };
+      const [x,y]=at(u),heading=angle(u);
+      // Sample a fixed span of flight time behind the head. The rear end
+      // catches up on the original bend after the projectile has struck.
+      const tail=clamp((age-(seeking?6.4:8.8))/duration);
+      const trail=k*(1-smooth(hit,.2,5.1));
+      if(trail>.002&&u>tail){
+        const width=fireball?47:lance?13:18;
+        const path=v=>at(tail+(u-tail)*v);
+        const wake=curve(path,v=>{
+          const q=tail+(u-tail)*v;
+          const chip=er*grain(157*q+31*j,37+13*sin(6*q-t));
+          const taper=1-smooth(v,lance?.62:.81,1);
+          return width*trail*v**.71*taper*(1-.83*chip*(1-v))*(1+.13*sin(26*q-3*t));
+        },80);
+        for(const side of [-1,1]){
+          const phase=seed+side*2+j;
+          for(let i=0;i<(fireball?3:1);i++){
+            const from=i*.16,to=1-i*.09;
+            const strand=curve(z=>{
+              const v=from+(to-from)*z,q=tail+(u-tail)*v;
+              const [px,py]=at(q);
+              const a=angle(q);
+              const wave=sin(12*q-2*t+phase+i*4)+.6*cos(19*q-3*t+i);
+              const h=width*(.82+i*.39)+(fireball?29:9)*warp*wave;
+              const d=side*trail*h*(1-v**3);
+              return [px-sin(a)*d,py+cos(a)*d];
+            },z=>{
+              const cut=clamp(er*grain(127*z,43*side+17*i));
+              return trail*(fireball?17:4)*sin(PI*z)**.74*(1-cut*.86);
+            });
+            band(strand,-1.3,1.3,rim);band(strand,-.9,.96,main);
+            band(strand,-.47,.41,light);
+          }
+        }
+        band(wake,-1.1,1.1,rim);band(wake,-.94,.94,main);
+        band(wake,-.64,.7,light);band(wake,-.32,.27,white);
+        const rand=stream(93+j);
+        for(let i=0;i<(seeking?9:22);i++){
+          const q=rand(),life=ramp(u-q,0,.49);
+          const [px,py]=at(q),a=angle(q);
+          const h=(rand()-.5)*(fireball?184:113)*Math.sqrt(life);
+          const w=(2+rand()*5)*trail*sin(PI*life);
+          spark(px-h*sin(a),py+h*cos(a),a,w*(3+rand()*4),w,i%3?main:pale);
+        }
+      }
+      if(charge>.001){
+        // Anchor the nose to the trajectory even during the impact squash.
+        const nose=(fireball?59:seeking?35:0)*charge;
+        const cx=x-nose*cos(heading),cy=y-nose*sin(heading);
+        c.save();c.translate(cx,cy);c.rotate(heading);head(charge,j);c.restore();
+        for(let i=0;i<5;i++){
+          const a=heading+PI+.66*(i-2);
+          const r=(seeking?23:45)*charge;
+          emit(5*j+i,cx+r*cos(a),cy+r*sin(a),a,charge*(seeking?43:69));
+        }
+      }
+      if(hit>0)contact(x,y,hit,j,heading);
+    }
+  }
   function missile(){
     const orb=kind===0,seeking=kind===2;
     const rand=stream(54),tip=tint(13,69),rim=tint(-38,50);
@@ -557,7 +885,9 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
   const scale=.81+.2*power;
   c.scale(scale,scale);
   if(p.type===10)fire();
+  else if(p.type===11&&p.ink)paintedWind();
   else if(p.type===11)wind();
+  else if(p.ink)paintedMissile();
   else missile();
   for(const args of tips)element.emit(...args);
 }
