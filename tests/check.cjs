@@ -19,12 +19,12 @@ console.log(dir);
   await shot('desktop');
   assert.deepEqual(errors,[]);
   const examples=await page.evaluate(()=>{
-    const c=document.createElement('canvas');c.width=1400;c.height=350*Math.ceil(FX.names.length/4);
+    const c=document.createElement('canvas');c.width=1750;c.height=350*Math.ceil(FX.names.length/5);
     const d=c.getContext('2d');d.fillStyle='#0b0b14';d.fillRect(0,0,c.width,c.height);
     const art=document.createElement('canvas');art.width=art.height=512;
     FX.names.forEach((name,i)=>{
       FX.draw(art,{...FX.initial,type:i,color:FX.defaultColors[i],angle:i===3?18:0,sustain:FX.loopsByDefault(i)},FX.peak);
-      d.drawImage(art,i%4*350,Math.floor(i/4)*350,350,350);
+      d.drawImage(art,i%5*350,Math.floor(i/5)*350,350,350);
     });
     return c.toDataURL();
   });
@@ -65,8 +65,8 @@ console.log(dir);
   await page.click('#reset');
   await page.waitForTimeout(140);
   assert.equal(await snapshot()===initial,true);
-  assert.equal(await page.locator('#library button').count(),16);
-  for(let i=0;i<16;i++)await page.locator('#library button').nth(i).click();
+  assert.equal(await page.locator('#library button').count(),19);
+  for(let i=0;i<19;i++)await page.locator('#library button').nth(i).click();
   await page.locator('#library button').first().click();
   await page.click('#play');await page.waitForTimeout(135);await page.click('#play');
   await page.locator('#strip button').nth(2).click();
@@ -177,9 +177,9 @@ console.log(dir);
     assert.ok(track[2]>track[1] && track[3]>track[2] && track[5]>track[3],String(track));
   }
   console.log('Slash sweep and reverse playback recipe checks passed');
-  for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice'],[10,'flame-loop'],[11,'wind-loop'],[12,'missile'],[13,'teleport'],[14,'sigil-loop'],[15,'shield']]){
+  for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice'],[10,'flame-loop'],[11,'wind-loop'],[12,'missile'],[13,'teleport'],[14,'sigil-loop'],[15,'shield'],[16,'rock'],[17,'nature'],[18,'heal-loop']]){
     await page.locator('#library button').nth(type).click();
-    const loopable=[4,5,7,8,10,11,13,14,15].includes(type);
+    const loopable=[4,5,7,8,10,11,13,14,15,17,18].includes(type);
     assert.equal(await page.isVisible('#sustain'),loopable);
     await download('#save',id+'.json');
     const file=path.join(dir,id+'.json');
@@ -224,7 +224,7 @@ console.log(dir);
       }
       return sum/a.length;
     }
-    for(const type of [3,4,5,6,7,8,9,10,11,12,13,14,15])for(const shape of [0,1,2]){
+    for(let type=3;type<FX.names.length;type++)for(const shape of [0,1,2]){
       const recipe={...FX.initial,type,shape,color:FX.defaultColors[type],glow:0,sustain:FX.supportsLoop(type)};
       function render(i,override={}){
         FX.draw(c,{...recipe,...override},i);
@@ -249,6 +249,16 @@ console.log(dir);
           throw Error('Unfinished spell envelope '+[type,shape]);
         if(type===15&&shape===2&&(release.core>peak.core*.2||release.total<peak.total*.3))
           throw Error('Shield must break outward from the centre');
+      }
+      if(type===16&&shape===1){
+        // Above the ground, columns must first rise and then collapse.
+        const area=frame=>{
+          let mass=0;
+          for(let i=3;i<160*80*4;i+=4)mass+=samples[frame][i];
+          return mass;
+        };
+        if(area(5)<255*400||area(2)>=area(5)||area(16)>=area(5)*.3)
+          throw Error('Rock columns did not rise and collapse');
       }
       if(type===12){
         // A projectile must travel across the frame. A growing sprite
