@@ -2,8 +2,8 @@
 // never playback order, canvas resolution or the wall clock.
 const FX = (() => {
   const frames=20, peak=5, {cos,sin}=Math;
-  const names=['环爆','月斩','打击','雷击','能量球','旋涡','爆炸','烟雾','液体','冰','火焰','风','飞弹','传送','法阵','护盾','岩石','自然','治疗'];
-  const defaultColors=['#a15aff','#31caff','#ff6739','#447aff','#29e8b3','#ff599c','#ff832b','#afbed8','#179cff','#82f5ff','#ff5126','#5af4ca','#ffb931','#c357ff','#ffce64','#35edff','#ed9547','#92e542','#45ffc0'];
+  const names=['环爆','月斩','打击','雷击','能量球','旋涡','爆炸','烟雾','液体','冰','火焰','风','飞弹','传送','法阵','护盾','岩石','自然','治疗','暗影','枪火','拖尾'];
+  const defaultColors=['#a15aff','#31caff','#ff6739','#447aff','#29e8b3','#ff599c','#ff832b','#afbed8','#179cff','#82f5ff','#ff5126','#5af4ca','#ffb931','#c357ff','#ffce64','#35edff','#ed9547','#92e542','#45ffc0','#9051ff','#ff9425','#41baff'];
   const initial={type:0, color:defaultColors[0], shape:1, seed:3, force:72, warp:38,
     erosion:56, glow:64, texture:1, angle:0, fps:24};
   const clamp=x=>Math.min(1,Math.max(0,x));
@@ -22,8 +22,8 @@ const FX = (() => {
     return ((1-v)*((1-u)*sample(i,j)+u*sample(i+1,j))+
       v*((1-u)*sample(i,j+1)+u*sample(i+1,j+1)))/255;
   }
-  const supportsLoop=type=>[4,5,7,8,10,11,13,14,15,17,18].includes(type);
-  const loopsByDefault=type=>supportsLoop(type)&&![8,13,15,17].includes(type);
+  const supportsLoop=type=>[4,5,7,8,10,11,13,14,15,17,18,19,21].includes(type);
+  const loopsByDefault=type=>supportsLoop(type)&&![8,13,15,17,21].includes(type);
   function draw(canvas,p,frame){
     const c=canvas.getContext('2d'),size=canvas.width;
     const sustain=supportsLoop(p.type)&&p.sustain===true;
@@ -39,6 +39,7 @@ const FX = (() => {
     else if(p.type===0||p.type===2)drawImpact(c,p,frame,tools);
     else if(p.type===8)drawWater(c,p,frame,tools);
     else if(p.type===9)drawIce(c,p,frame,tools);
+    else if(p.type>=19)drawStreaks(c,p,frame,tools);
     else if(p.type>=16)drawEarth(c,p,frame,tools);
     else if(p.type>=13)drawMagic(c,p,frame,tools);
     else if(p.type>=10)drawMotion(c,p,frame,tools);
@@ -47,7 +48,7 @@ const FX = (() => {
     c.restore();
     // Bloom is computed from the alpha-bearing source, never the preview background.
     if(p.glow>0){
-      const bloom=[.68,.21,.68,.68,.33,.68,.25,.14,.22,.39,.5,.34,.57,.54,.56,.44,.23,.34,.48][p.type];
+      const bloom=[.68,.21,.68,.68,.33,.68,.25,.14,.22,.39,.5,.34,.57,.54,.56,.44,.23,.34,.48,.32,.46,.51][p.type];
       c.save();c.globalAlpha=bloom*p.glow/100;c.globalCompositeOperation='lighter';
       c.filter='blur('+Math.max(.6,size*.018)+'px)';c.drawImage(canvas,0,0);c.restore();
     }
