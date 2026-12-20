@@ -45,6 +45,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
   const tint=(offset,L)=>'hsl('+(hue+offset*(hue>92&&hue<235?1:-1))+' '+min(100,delta*180)+'% '+L+'%)';
   const main=p.color,ink=tint(28,17),deep=tint(17,41),sky=tint(-11,67),glint=tint(-16,86);
   const {bead,paint}=waterField(c);
+  const crests=[];
   const bands=[],sparkles=[],holes=[],spray=[],elements=[],landings=[];
   const floor=119,energy=.82+.23*p.force/100;
   const start=sustain?1:smooth(f+1.45,0,5.6),fall=sustain?0:smooth(f,6,16);
@@ -212,6 +213,10 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       band(at,max(.02,release),.94,width*.34,side*width*.15,true);
       band(at,max(.15,release),.99,width*.29,-width*.24);
       const [x,y]=at(1);
+      if(p.ink){
+        const size=width*rise;
+        crests.push([phase+i*.23,...at(.72),side*size*(1.97+.77*cos(q+t)),size*(1.9+.84*sin(q+t)),side*(-.27+.29*sin(q+t))]);
+      }
       bead(x,y,width*.56);
       sparkles.push([x,y,width*.54]);
       emit(i,x,y,atan2(-height,dx),width*2.26);
@@ -278,6 +283,10 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       band(at,tail,min(.8,head),k*7,side*5,true);
       band(at,max(.19,tail),head,k*6,-side*4);
       const [x,y]=at(head);
+      if(p.ink&&i%3!==2){
+        const size=k*smooth(head,.21,.57)*(1-smooth(tail,.22,.65))*(.87+.17*cos(t+q));
+        crests.push([phase+i*.31,...at(.29),side*76*size,(26+i*5)*size,side*.13]);
+      }
       bead(x,y,k*(18-9*head));
       sparkles.push([x,y,k*(17-9*head)]);
       emit(i,...at(min(head,.55)),side*.94-PI/2,k*51);
@@ -347,6 +356,13 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       if(i%3===1)emit(i,x+d*cos(a),y+d*sin(a),a+.23,h*3.9);
       if(i%2===1)cut(x-.49*d*cos(a),y-.49*d*sin(a),h*.68*erosion,2.2,a+PI/2);
     }
+    if(p.ink){
+      for(let i=0;i<4;i++){
+        const u=.26+i*.115;
+        const size=rise*(1-crash)*smooth(tip,u-.07,u+.14);
+        crests.push([phase+i*.32,...arc(u),(99-i*6)*size,(54+12*sin(t+i*3))*size,-1.82+u*5.4]);
+      }
+    }
     // A shorter, heavier fold rolls forward at impact.
     if(crash>0){
       const fold=v=>[-12+175*v+12*sin(t+v*9),floor-(118+47*sin(6*v+t))*sin(PI*v)*crash*rise+9*sin(v*12+t)];
@@ -377,6 +393,13 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     bead(x,y,h,1.48);
   }
   band(v=>[spread*266*(v-.49),floor+start*(10+7*sin(5*v+t)+8*sin(PI*v))],0,1,8*wet,0);
+  for(const crest of crests){
+    const at=inkFoam(...crest,bead,spray);
+    if(!at)continue;
+    const h=crest[4];
+    band(at,.09,.81,h*.118,-h*.058);
+    band(at,.42,.96,h*.053,h*.076,true);
+  }
   for(const [x,y,r,aspect,a] of holes)bead(x,y,r,aspect,a,true);
   paint(ink,deep,main,sky,glint,t,highlights);
   for(const [x,y,r,aspect,a] of spray){

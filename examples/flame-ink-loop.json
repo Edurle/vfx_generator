@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "recipe": {
+    "type": 10,
+    "color": "#ff5126",
+    "shape": 1,
+    "seed": 3,
+    "force": 72,
+    "warp": 38,
+    "erosion": 56,
+    "glow": 64,
+    "texture": 1,
+    "angle": 0,
+    "fps": 24,
+    "sustain": true,
+    "ink": true
+  }
+}

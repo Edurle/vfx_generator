@@ -85,9 +85,12 @@ input[type=range]::-moz-range-thumb{background:#ddd0ff;border:0;width:12px;heigh
 #reset svg{width:14px}
 .params{padding:0 21px 22px}
 :is(#slash-direction,#cycle-mode,#element-color):not([hidden]){display:flex;align-items:center;gap:6px;color:#c8c4dc;cursor:pointer;font-size:12px}
-#reverse,#sustain,#keep-color{accent-color:var(--solid);cursor:pointer;margin:0;width:15px;height:15px}
+#ink-mode,#reverse,#sustain,#keep-color{accent-color:var(--solid);cursor:pointer;margin:0;width:15px;height:15px}
 .field{color:#d5d6e3;font-size:13px;margin:4px 0 11px;justify-content:space-between}
 .choices,.colors{display:flex;gap:7px;margin-bottom:clamp(16px,2.6vh,30px)}
+#ink-controls .field{margin:-6px 0 18px;border:1px solid #393548;background:#21202d;padding:8px 11px;border-radius:8px;cursor:pointer}
+#ink-controls .field:has(:checked){color:#dbcbff;border-color:#9573e0;background:#30284a}
+#ink-controls small{margin-left:8px;color:#aaa4c2}
 #shield-legacy{height:23px;font-size:12px;padding:0 7px;border-radius:6px}
 #shapes.long-labels i{display:none}
 .choices button{flex:1;min-width:0;height:38px;font-size:13px;padding:0;gap:6px}

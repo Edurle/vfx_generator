@@ -64,6 +64,9 @@
     <div class="params">
       <div class="field">轮廓<label id="slash-direction" hidden><input id="reverse" type="checkbox">反向挥斩</label><label id="cycle-mode" hidden title="开启后持续流动，关闭后起势并消散。此设置影响导出。"><input id="sustain" type="checkbox">无缝循环</label></div>
       <div id="shapes" class="choices"></div>
+      <div id="ink-controls" hidden>
+        <label class="field" for="ink-mode"><span>手绘实验<small></small></span><input id="ink-mode" type="checkbox"></label>
+      </div>
       <div id="shield-controls" hidden>
         <div class="field">护盾动作<button type="button" id="shield-legacy" title="沿用旧版护盾的完整动作">原版演示</button></div>
         <div id="shield-actions" class="choices" role="group" aria-label="护盾动作"></div>
@@ -121,6 +124,8 @@
 <div role="status" id="toast" hidden></div>
 <script src="src/icons.js"></script>
 <script src="src/local-textures.js"></script>
+<script src="src/art-data.js"></script>
+<script src="src/ink.js"></script>
 <script src="src/slash.js"></script>
 <script src="src/impact.js"></script>
 <script src="src/energy.js"></script>

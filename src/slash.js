@@ -294,6 +294,45 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
       streak(.57,.815,7,14,1.4,ice);
     }
   }
+  if(p.ink){
+    // Clip each bristle to the portion actually swept by the sword.
+    // Distances stay fixed along the arc until the receding tail erases them.
+    function brush(start,len,depth,span,color,alpha){
+      ctx.save();ctx.globalAlpha*=alpha;ctx.beginPath();
+      for(const [lo,hi,row] of artData.ink){
+        const a=Math.max(tail,start+lo*len),b=Math.min(end,start+hi*len);
+        if(a>=b)continue;
+        const n=Math.ceil((b-a)*sweep*34);
+        for(const sign of [1,-1]){
+          for(let j=0;j<=n;j++){
+            const u=lerp(a,b,sign===1?j/n:1-j/n);
+            const pressure=ramp(tail,tail+.09,u)*ramp(end,end-.065,u);
+            const offset=(row+sign*.013)*span*pressure;
+            const [x,y]=point(u,depth(u)+offset);
+            if(!j&&sign===1)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+          }
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle=color;ctx.fill();ctx.restore();
+    }
+    const life=ramp(0,3,frame)*(1-ramp(8,17,frame));
+    if(life>0){
+      for(let i=0;i<3;i++){
+        const a=.058+i*.254+.035*sin(seedPhase+i);
+        const len=.32+.072*cos(i+seedPhase);
+        const d=u=>profile(u)*(.89+.09*sin(11*u+i));
+        brush(a,len,d,width*.59,night,life*.76);
+        brush(a+.03,len*.89,u=>d(u)-6,width*.42,cyan,life*.75);
+        brush(a,len,u=>profile(u)*.32,width*.29,rim,life*.90);
+      }
+      ctx.save();ctx.globalCompositeOperation='destination-out';
+      for(const u of [.15,.42,.67]){
+        brush(u,.27,x=>profile(x)*(.7+.17*sin(17*x)),width*.32,'white',life*breakUp*.64);
+      }
+      ctx.restore();
+    }
+  }
   if(!el)fragments();
   else{
     // Attach to the ink already laid down by the blade. Advance the

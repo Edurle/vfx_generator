@@ -90,7 +90,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
     }
     // The fuel shuts off at the root first. Flames already in flight
     // retain their own position and velocity as the body breaks apart.
-    const holes=[],flares=[];
+    const holes=[],flares=[],tongues=[];
     for(let i=0;i<16;i++){
       const side=i%2?1:-1,q=seed+i*2.39;
       const age=sustain?wrap(tauFrame+i*.618+seed):ramp(f+1,i*.52,11+i*.52);
@@ -106,15 +106,21 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
         return [x+reach*(v-.063*sin(a*2)),y+foot+side*(bend*(sin(a)+.22*v)+
           (warp*26+11)*sin(q+7*v-t)*v)-end*age*(jet?64:0)];
       };
+      const drawn=p.ink&&i%3!==1;
+      if(drawn){
+        const [ax,ay]=at(.04);
+        const tilt=side*(.14+.31*sin(t+q)*warp);
+        tongues.push([age,ax,ay,reach*(jet?1.15:1.05),-side*(bend*.84+w*1.1),tilt]);
+      }
       for(let j=0;j<32;j++){
         const v=j/32;
         const rough=er*grain(54*v+26*i,45+17*sin(t-4*v));
         const size=w*(1.15-v)*sin(PI*v)**.49*(1-.57*rough);
-        bead(...at(v),size,1.27,.31*side);
+        bead(...at(v),size*(drawn ? .65 : 1),1.27,.31*side);
       }
       const [X,Y]=at(.56);
       if(i%3===1)holes.push([X,Y+side*bend*.19,er*w*(.64+1.43*end),2.21,-side*.26]);
-      flares.push([at,w,side]);
+      if(!drawn)flares.push([at,w,side]);
       emit(i,jet?X:Y,jet?Y:-X,angle+side*.97,k*54);
     }
     for(const hole of holes)bead(...hole,true);
@@ -133,11 +139,29 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
         temp[k]=min((h-.46)*5,(h-.5)*1.12+burn+wave);
       }
     }
+    if(p.ink&&jet){
+      // Faster fuel overtakes the leading edge and folds back on itself.
+      for(let i=0;i<5;i++){
+        const age=sustain?wrap(tauFrame+i*.382):ramp(f,1+i,12+i);
+        const side=i%2?-1:1,k=sin(PI*age)**.73;
+        const u=rise*(.63+.36*age),x=origin+length*u;
+        const y=centre(u)+side*(35+31*age)*k-64*end;
+        const len=(109+38*cos(i*13+seed))*k;
+        tongues.push([age,x,y,len,side*k*(47+29*warp),PI-side*(.23-.54*age)]);
+      }
+    }
+    if(p.ink)for(const args of tongues)inkFlame(c,...args,[deep,main,hot,gold]);
     grid.layers([deep,main,hot,gold,pale,white],[.21,.56,.83,1.16,1.32]);
     for(const [at,w,side] of flares){
       const tip=curve(v=>at(.66+.34*v),v=>w*.49*sin(PI*v)**.88*(1-v),20);
       band(tip,-1,1,main);
       band(tip,-.66*side,.34*side,gold);
+    }
+    if(p.ink){
+      for(let j=0;j<tongues.length;j+=(jet?3:4)){
+        const [age,x,y,len,w,a]=tongues[j];
+        inkFlame(c,age,x,y,len*.87,w*.64,a,[hot,gold,gold,pale]);
+      }
     }
     if(jet&&live>0){
       // The bright nozzle streak stretches into the flow, losing its

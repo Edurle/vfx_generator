@@ -380,6 +380,7 @@ console.log(dir);
   await page.setViewportSize({width:1440,height:900});
   await page.reload();
   await require('./elements.cjs')(page,dir,download,exportAll);
+  await require('./ink.cjs')(page,dir,download,exportAll);
   assert.deepEqual(errors,[]);
   console.log('UI, export and playback checks passed');
  }finally{await browser.close()}

@@ -7,12 +7,14 @@ const palette=['紫电','冰蓝','烈焰','靛蓝','薄荷','蔷薇','琥珀','�
 const labels={force:'力度',warp:'扭曲',erosion:'破碎',glow:'辉光',angle:'方向'};
 const bounds={type:[0,FX.names.length-1],shape:[0,2],force:[0,100],warp:[0,100],erosion:[0,100],glow:[0,100],
   angle:[-180,180],texture:[0,1],seed:[1,999999]};
+const inkStyles={1:'干刷刀痕',8:'翻卷浪花',10:'流动火舌'};
 const valid=recipe=>{
   if(!recipe||typeof recipe.color!=='string'||!/^#[0-9a-f]{6}$/i.test(recipe.color)||
      (recipe.element!==undefined&&(typeof recipe.element!=='string'||!Object.hasOwn(Elements.colors,recipe.element)))||
      (recipe.shieldAction!==undefined&&(recipe.type!==15||typeof recipe.shieldAction!=='string'||
        !Object.hasOwn(FX.shieldActions,recipe.shieldAction)))||
      (recipe.sustain!==undefined&&typeof recipe.sustain!=='boolean')||
+     (recipe.ink!==undefined&&(typeof recipe.ink!=='boolean'||!inkStyles[recipe.type]))||
      (recipe.reverse!==undefined&&typeof recipe.reverse!=='boolean')||
      ![12,16,24,30,60].includes(recipe.fps))return false;
   return Object.entries(bounds).every(([k,[min,max]])=>Number.isInteger(recipe[k])&&recipe[k]>=min&&recipe[k]<=max);
@@ -150,6 +152,9 @@ function draw(){
   thumbnails.forEach((c,i)=>pressed(c.parentElement,i===Math.floor(frame/2)));
 }
 function refresh(){
+  $('#ink-controls').hidden=!inkStyles[p.type];
+  $('#ink-controls small').textContent=inkStyles[p.type]||'';
+  $('#ink-mode').checked=!!p.ink;
   $('#shield-controls').hidden=p.type!==15;
   pressed($('#shield-legacy'),!p.shieldAction);
   $$('#shield-actions button').forEach(btn=>pressed(btn,btn.dataset.action===p.shieldAction));
@@ -192,6 +197,13 @@ function change(key,val){
 $('#seed').onchange=e=>change('seed',Math.max(1,Math.min(999999,Math.round(Number(e.target.value)||1))));
 $('#fps').onchange=e=>change('fps',Number(e.target.value));
 $('#sustain').onchange=e=>change('sustain',e.target.checked);
+$('#ink-mode').onchange=e=>{
+  const next={...p};
+  if(!playing&&!p.sustain&&frame===FX.frames-1)frame=FX.peak;
+  if(e.target.checked)next.ink=true;
+  else delete next.ink;
+  apply(next);
+};
 $('#reverse').onchange=e=>change('reverse',e.target.checked);
 $('#random').onclick=()=>change('seed',1+Math.floor(Math.random()*999999));
 $('#reset').onclick=()=>{stop();frame=FX.peak;apply(preset(p.type))};
@@ -252,7 +264,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
   if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();seek(frame+(e.code==='ArrowLeft'?-1:1))}
 });
-const base=()=>FX.names[p.type]+(p.shieldAction?'-'+FX.shieldActions[p.shieldAction]+'-'+outlines[p.type][p.shape]:'')+(p.element?'-'+Elements.names[p.element]:'')+'-'+p.seed+'-'+p.fps+'fps'+(p.sustain?'-loop':'');
+const base=()=>FX.names[p.type]+(p.shieldAction?'-'+FX.shieldActions[p.shieldAction]+'-'+outlines[p.type][p.shape]:'')+(p.element?'-'+Elements.names[p.element]:'')+'-'+p.seed+'-'+p.fps+'fps'+(p.ink?'-ink':'')+(p.sustain?'-loop':'');
 $('#save').onclick=()=>Output.download(new Blob([JSON.stringify({version:1,recipe:p},null,2)],{type:'application/json'}),base()+'.json');
 $('#load').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
@@ -263,6 +275,7 @@ $('#file').onchange=async e=>{
     if(version!==1||!valid(recipe))throw Error();
     stop();frame=FX.peak;
     const parsed=Object.fromEntries(Object.keys(FX.initial).map(k=>[k,recipe[k]]));
+    if(recipe.ink)parsed.ink=true;
     if(recipe.element)parsed.element=recipe.element;
     if(FX.supportsLoop(parsed.type))parsed.sustain=recipe.sustain??false;
     if(recipe.shieldAction){
