@@ -14,7 +14,7 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       }
       return total;
     }
-    for(const type of [1,3,6,7,8,9,10])for(const shape of [0,1,2]){
+    for(const type of [0,1,2,3,6,7,8,9,10])for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],ink:true,glow:0};
       function render(f,props={}){
         FX.draw(c,{...p,...props},f);
@@ -23,19 +23,32 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       const active=render(5);
       if(!difference(active,render(5,{ink:false})))throw Error('Ink unavailable '+[type,shape]);
       if(render(19).some(v=>v)||difference(active,render(5)))throw Error('Ink end or seek '+[type,shape]);
-      if([3,6,7,9].includes(type)){
+      if([0,2,3,6,7,9].includes(type)){
         const coverage=frame=>{
           const data=render(frame);
-          let filled=0,lit=0;
+          let filled=0,lit=0,center=0,distance=0;
           for(let j=0;j<data.length;j+=4){
             if(data[j+3]<128)continue;
             filled++;
+            const r=Math.hypot(j/4%160-79.5,Math.floor(j/640)-79.5);
+            if(r<8)center++;
+            distance+=r;
             if(data[j]>232&&data[j+1]>185)lit++;
           }
-          return {filled,lit};
+          return {filled,lit,center,radius:distance/Math.max(1,filled)};
         };
         const peak=coverage(5),late=coverage(13);
-        if(type===3){
+        if(type===0){
+          const ignition=coverage(3),spread=coverage(9);
+          if(ignition.center<150||spread.center>60||peak.radius<ignition.radius*1.5||
+            spread.radius<=peak.radius+3||late.filled>=peak.filled*.38)
+            throw Error('Ink ring failed to expand, open or split '+shape);
+        }else if(type===2){
+          if(coverage(1).filled>=peak.filled*.1||peak.center<170||peak.lit<500||
+            coverage(8).lit>=peak.lit*.54||late.center||late.filled<15||
+            late.filled>=peak.filled*.2||late.radius<=peak.radius)
+            throw Error('Ink strike failed to flash, contract or scatter '+shape);
+        }else if(type===3){
           const contact=coverage(4);
           if(contact.lit<150||coverage(2).filled>contact.filled*.5||
             coverage(7).lit>=coverage(8).lit||late.filled>contact.filled*.28)
@@ -83,9 +96,9 @@ module.exports=async function checkInk(page,dir,download,exportAll){
     }
   });
   const preset=n=>page.locator('#library button').nth(n).click();
-  await preset(0);
+  await preset(4);
   assert.ok(!await page.isVisible('#ink-mode'));
-  for(const [type,id] of [[1,'slash-ink'],[3,'lightning-ink'],[6,'explosion-ink'],[7,'smoke-ink-loop'],[8,'liquid-ink'],[9,'ice-ink'],[10,'flame-ink-loop']]){
+  for(const [type,id] of [[0,'ring-ink'],[1,'slash-ink'],[2,'hit-ink'],[3,'lightning-ink'],[6,'explosion-ink'],[7,'smoke-ink-loop'],[8,'liquid-ink'],[9,'ice-ink'],[10,'flame-ink-loop']]){
     await preset(type);
     assert.ok(!await page.isChecked('#ink-mode'));
     await page.check('#ink-mode');
@@ -106,5 +119,5 @@ module.exports=async function checkInk(page,dir,download,exportAll){
     await page.waitForFunction(()=>document.querySelector('#ink-mode').checked);
     await exportAll(id);
   }
-  console.log('Twenty-one ink outlines, 36 loop joins, undo, variants, recipes and export passed');
+  console.log('Twenty-seven ink outlines, 36 loop joins, undo, variants, recipes and export passed');
 };

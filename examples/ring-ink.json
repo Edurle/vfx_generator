@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "recipe": {
+    "type": 0,
+    "color": "#a15aff",
+    "shape": 1,
+    "seed": 3,
+    "force": 72,
+    "warp": 38,
+    "erosion": 56,
+    "glow": 64,
+    "texture": 1,
+    "angle": 0,
+    "fps": 24,
+    "ink": true
+  }
+}
