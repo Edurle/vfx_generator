@@ -101,6 +101,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
     const born=ramp(at-1.5,at+.7,frame);
     const release=ramp(at,at+6,frame);
     const left=1-ramp(at+3,Math.min(19,at+9),frame);
+    if(p.ink&&index%3===1)return;
     if(born*left<.09||u>=end||!breakUp)return;
     const s=pow(breakUp,.72)*1.22*left*born;
     const widthFactor=width/140;
@@ -164,9 +165,22 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
   band(base,front,feather,(u,t)=>feather(u,t)+profile(u),frame<2?night:frame<10?shade:steel,darkLine);
   // A moving luminous face travels from the spine towards the edge.
   const edgeStart=base+.04*(1-decay);
-  const tone=frame<2 ? .48 : frame<7 ? .93 : lerp(.86,.3,ramp(7,13,frame));
+  const tone=frame<2 ? .48 : frame<7 ? (p.ink?.82:.93) : lerp(.86,.3,ramp(7,13,frame));
   band(edgeStart,front,feather,(u,t)=>feather(u,t)+profile(u)*tone*
     (1-pow(1-clamp(t*4.1),2))*(.97+.03*cos(28*u)),paint);
+  if(p.ink&&frame>=2){
+    // Preserve the cutting edge. Long tapered folds lie inside the
+    // advancing front, then come apart with the rest of the blade.
+    const facets=[[.08,.41,.95,.49],[.19,.47,.93,.64],[.34,.72,.88,.53],[.59,.94,.95,.61]];
+    const back=gradient([[0,night],[.4,blue],[1,p.color]]);
+    for(const [i,[start,finish,lo,hi]] of facets.entries()){
+      const a=Math.max(start,tail),b=Math.min(end,finish);
+      const depth=u=>profile(u)*lerp(lo,hi,(u-start)/(finish-start));
+      const w=i%2?.075:.17;
+      band(a,b,depth,(u,t)=>depth(u)-profile(u)*w*sin(t*PI)**.72,
+        i%2?(lit?ice:shade):back);
+    }
+  }
   const whiteStart=base+(front-base)*[.49,.18,.12,.13,.11,.16,.18,.2,.22,.27,.31,.44,.51,.68][Math.min(13,frame)];
   const flash=[.34,.25,.38,.52,.59,.37,.32,.29,.24,.19,.15,.12,.085,.03,0][frame]||0;
   if(flash){
@@ -273,7 +287,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
   }
   // Narrow splits in the cutting edge and a second, dry brush pass.
   const sheen=1-ramp(8,15,frame);
-  if(sheen){
+  if(sheen&&!p.ink){
     const rips=[[.042,.26,13],[.313,.17,7],[.566,.257,14],[.741,.16,8]];
     ctx.save();ctx.globalCompositeOperation='destination-out';
     for(const [a,len,d] of rips){
@@ -294,44 +308,30 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
       streak(.57,.815,7,14,1.4,ice);
     }
   }
-  if(p.ink){
-    // Clip each bristle to the portion actually swept by the sword.
-    // Distances stay fixed along the arc until the receding tail erases them.
-    function brush(start,len,depth,span,color,alpha){
-      ctx.save();ctx.globalAlpha*=alpha;ctx.beginPath();
-      for(const [lo,hi,row] of artData.ink){
-        const a=Math.max(tail,start+lo*len),b=Math.min(end,start+hi*len);
-        if(a>=b)continue;
-        const n=Math.ceil((b-a)*sweep*34);
-        for(const sign of [1,-1]){
-          for(let j=0;j<=n;j++){
-            const u=lerp(a,b,sign===1?j/n:1-j/n);
-            const pressure=ramp(tail,tail+.09,u)*ramp(end,end-.065,u);
-            const offset=(row+sign*.013)*span*pressure;
-            const [x,y]=point(u,depth(u)+offset);
-            if(!j&&sign===1)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-          }
-        }
-        ctx.closePath();
-      }
-      ctx.fillStyle=color;ctx.fill();ctx.restore();
+  if(p.ink&&sheen){
+    // A few separated fibres only catch light on the back of the cut.
+    const k=sheen*ramp(0,3,frame);
+    for(const [lo,hi,row] of artData.ink){
+      if(Math.abs(row)<.24||hi-lo<.07)continue;
+      const u=.06+.42*lo;
+      const v=.06+.42*hi;
+      const d=x=>profile(x)*(.87+row*.43);
+      streak(u,v,d(u),d(v),k*(.55+Math.abs(row)),row<0?ice:blue);
     }
-    const life=ramp(0,3,frame)*(1-ramp(8,17,frame));
-    if(life>0){
-      for(let i=0;i<3;i++){
-        const a=.058+i*.254+.035*sin(seedPhase+i);
-        const len=.32+.072*cos(i+seedPhase);
-        const d=u=>profile(u)*(.89+.09*sin(11*u+i));
-        brush(a,len,d,width*.59,night,life*.76);
-        brush(a+.03,len*.89,u=>d(u)-6,width*.42,cyan,life*.75);
-        brush(a,len,u=>profile(u)*.32,width*.29,rim,life*.90);
-      }
-      ctx.save();ctx.globalCompositeOperation='destination-out';
-      for(const u of [.15,.42,.67]){
-        brush(u,.27,x=>profile(x)*(.7+.17*sin(17*x)),width*.32,'white',life*breakUp*.64);
-      }
-      ctx.restore();
+    streak(.24,.52,0,-10,-3.8*k,rim);
+    streak(.56,.89,-10,1,-4.4*k,rim);
+    streak(.53,.74,-13,-21,-1.8*k,ice);
+    const u=end*(.62+.24*ramp(3,9,frame));
+    const strength=k*(1-ramp(5,10,frame));
+    const [x,y]=point(u,-3);
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle(u)+.28);
+    const h=strength*(23+9*power);
+    ctx.beginPath();ctx.moveTo(-h,0);
+    for(let i=0;i<4;i++){
+      ctx.quadraticCurveTo(-h*.145,-h*.14,0,-h*(i%2?1:1.56));
+      ctx.rotate(PI/2);
     }
+    fill('#fff');ctx.restore();
   }
   if(!el)fragments();
   else{

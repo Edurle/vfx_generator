@@ -62,7 +62,145 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
     }
     c.closePath();c.fillStyle=color;c.fill();
   }
+  // Separate drawings for the burning mass, its golden face and the
+  // white-hot core. All control points bend with the same moving flow.
+  function paintedFire(){
+    const jet=kind===1,column=kind===2,angle=jet?0:-PI/2;
+    const origin=jet?-220:column?-161:-144,span=jet?402:column?366:323;
+    const base=span*(.9+.13*power);
+    const rand=stream(12),scarlet=tint(-17,48),amber=tint(16,56),sun=tint(33,70);
+    const tail=sustain?0:smooth(f,7,17),intact=rise*(1-tail);
+    const width=(column?.68:1)*Math.sqrt(intact);
+    const tongue=inkSample(artData.flame,tauFrame+seed);
+    const sway=(tongue(18)-227)*.43; // Tip of the third cubic in the source drawing.
+    const centre=u=>{
+      const q=seed+u*10-2*t;
+      const curl=sin(q)+.39*sin(1.5*q);
+      return (jet?-31*u*u:0)+(jet?.48:column?.62:1)*u*
+        (sway+curl*(14+warp*31)+flow(74*u,36)*12);
+    };
+    // (s,d) is a distance along/across the stream at rest. The base
+    // releases before the leading tip so the last flames can drift free.
+    function point(s,d){
+      const v=s/320,u=rise*(tail+(1-tail)*v);
+      const phase=v*13-2*t+seed;
+      const speed=1+.022*sin(phase)+.008*cos(2*phase+d*.04);
+      const rough=grain(75*v+31,51+12*sin(t+v*4));
+      const pinch=1+.09*sin(phase)+.078*cos(phase*1.5+d*.031)-.19*er*rough;
+      return [origin+base*u+intact*s*(speed-1),
+        centre(u)+d*width*pinch-(jet?tail*64:0)];
+    }
+    function shape(path,color,scale=1,offset=0){
+      const xy=(s,d)=>point(s*scale+offset,d*scale);
+      c.beginPath();c.moveTo(...xy(...path[0]));
+      for(let i=1;i<path.length;i++){
+        const [a,b,d,e,x,y]=path[i];
+        const prev=path[i-1];
+        const sx=prev.at(-2),sy=prev.at(-1);
+        for(let j=1;j<=19;j++){
+          const v=j/19,q=1-v;
+          c.lineTo(...xy(q*q*q*sx+3*q*q*v*a+3*q*v*v*d+v*v*v*x,
+            q*q*q*sy+3*q*q*v*b+3*q*v*v*e+v*v*v*y));
+        }
+      }
+      c.closePath();c.fillStyle=color;c.fill();
+    }
+    c.save();c.rotate(angle);
+    if(intact>.002){
+      const shell=jet?[
+        [0,0],[120,-5,129,-31,181,-40],[161,-42,144,-46,135,-62],
+        [190,-40,215,-112,273,-77],[258,-78,248,-71,243,-63],
+        [296,-72,332,-35,321,6],[319,38,289,63,246,58],
+        [265,62,274,73,279,83],[242,60,191,92,145,39],
+        [160,49,178,47,187,42],[125,16,72,9,0,0]
+      ]:[
+        [0,0],[0,-84,55,-126,148,-98],[136,-93,119,-83,119,-70],
+        [163,-79,193,-56,231,-110],[212,-59,198,-64,178,-40],
+        [262,-65,255,20,324,-10],[294,48,229,22,212,66],
+        [235,56,248,70,259,77],[207,68,170,128,119,87],
+        [129,103,147,113,161,115],[80,123,8,95,0,0]
+      ];
+      const heart=jet?[
+        [0,0],[146,-2,178,-44,219,-35],[210,-42,192,-40,186,-45],
+        [229,-48,241,-82,283,-39],[291,-31,297,-13,291,-4],
+        [284,-19,272,-19,264,-18],[275,18,224,54,183,19],
+        [203,26,215,22,223,12],[143,13,82,4,0,0]
+      ]:[
+        [3,0],[1,-49,60,-95,115,-61],[85,-61,74,-36,78,-29],
+        [123,-71,177,-9,259,-30],[240,18,176,3,159,50],
+        [171,39,193,42,205,51],[147,55,126,100,71,69],
+        [26,49,16,30,3,0]
+      ];
+      const core=jet?[
+        [0,0],[136,-4,187,-3,257,-43],[235,-9,218,-14,208,-5],
+        [217,-6,225,-3,230,1],[176,-3,120,9,0,0]
+      ]:[
+        [11,0],[36,-48,72,-18,104,-45],[97,-26,81,-15,74,-9],
+        [106,-7,121,11,184,-10],[160,35,114,17,98,44],[62,67,26,36,11,0]
+      ];
+      glow(...point(173,0),162*width,main,.83);
+      for(const side of [-1,1]){
+        const a=side>0?.32:.77,age=wrap(tauFrame+a);
+        const k=sin(PI*age)**.72;
+        const u=jet?(.58+.39*age):(.13+.62*age);
+        const sideWidth=jet?55+age*9:(column?90:88)*(1-.34*age);
+        const [x,y]=point(u*320,side*sideWidth);
+        const len=(jet?148:123)*k*intact;
+        const w=(jet?51:62)*width*k;
+        const tilt=jet?PI-side*.21:side*(.2-.77*age);
+        inkFlame(c,age,x,y,len,(jet?side:-side)*w,tilt,[scarlet,main,amber,sun]);
+      }
+      shape(shell,scarlet);
+      shape(shell,main,.95,jet?0:4);
+      shape(heart,amber,1.03,2);
+      shape(heart,sun);
+      shape(core,'#fffdeb');
+      // The bright, narrow ridge separates the back of the flame
+      // from the leading tongue without another concentric contour.
+      const ridge=jet?[[149,-39],[221,-57,236,-104,283,-62],[236,-91,218,-44,149,-39]]:
+        [[39,-69],[59,-95,102,-65,153,-79],[119,-55,74,-84,39,-69]];
+      shape(ridge,sun);
+      glow(...point(109,0),86*width,amber,.46);
+    }
+    // Sparse curling embers pull away from alternating sides. Use the
+    // same advancing tip for elemental attachments and detached sparks.
+    for(let i=0;i<9;i++){
+      const side=i%2?1:-1;
+      const age=sustain?wrap(tauFrame+i*.382):ramp(f,i*.92,11+i*.93);
+      const k=sin(PI*age)**.85*rise;
+      const u=age*.92;
+      const x=origin+base*u,y=centre(u);
+      const edge=jet?23+75*u:(column?82:131)*(1-.49*u);
+      const d=y+side*edge*k-(jet?end*68:0);
+      const a=side*(.31-.94*u+.16*sin(seed+i+t));
+      const length=(46+45*rand())*k;
+      const w=(17+rand()*18)*k*(.71+er*.49);
+      const lift=i%4===0?.6:smooth(end,.03,.55);
+      inkFlame(c,age,x,d,length*lift,-side*w*lift,a,[main,amber,sun,sun]);
+      emit(i,jet?x:d,jet?d:-x,angle+side*1.2,68*k);
+    }
+    if(column&&intact>.002){
+      const helix=curve(v=>[origin+intact*(26+281*v)+base*tail,
+        width*(131-56*v)*cos(5.3*v+.25*sin(t)+seed)],v=>intact*14*sin(PI*v)**.64);
+      band(helix,-1,1,scarlet);band(helix,-.9,.59,amber);band(helix,-.83,-.46,white);
+      for(const side of [-1,1]){
+        const ring=curve(v=>[origin+rise*25*cos(PI*v),side*rise*131*sin(PI*v)],v=>intact*8*sin(PI*v));
+        band(ring,-1,1,main);band(ring,-.58,.41,sun);
+      }
+    }
+    for(let i=0;i<28;i++){
+      const offset=rand(),side=i%2?1:-1;
+      const u=sustain?wrap(tauFrame+offset):ramp(f+1,offset*9,11+offset*9);
+      const x=origin+base*u;
+      const d=centre(u)+side*((jet?20+56*u:column?76:120-45*u)+rand()*62)-end*u*(jet?84:0);
+      const k=rise*sin(PI*u)**.65*clamp((236-hypot(x,d))/38);
+      const h=k*(6+rand()**3*21);
+      spark(x,d,.38*sin(u*8+seed+i),h,h*.24,i%3?amber:pale);
+    }
+    c.restore();
+  }
   function fire(){
+    if(p.ink)return paintedFire();
     const jet=kind===1,column=kind===2;
     const rand=stream(12),hot=tint(23,56),gold=tint(37,68);
     const origin=jet?-221:column?-159:-135;
@@ -90,7 +228,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
     }
     // The fuel shuts off at the root first. Flames already in flight
     // retain their own position and velocity as the body breaks apart.
-    const holes=[],flares=[],tongues=[];
+    const holes=[],flares=[];
     for(let i=0;i<16;i++){
       const side=i%2?1:-1,q=seed+i*2.39;
       const age=sustain?wrap(tauFrame+i*.618+seed):ramp(f+1,i*.52,11+i*.52);
@@ -106,21 +244,15 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
         return [x+reach*(v-.063*sin(a*2)),y+foot+side*(bend*(sin(a)+.22*v)+
           (warp*26+11)*sin(q+7*v-t)*v)-end*age*(jet?64:0)];
       };
-      const drawn=p.ink&&i%3!==1;
-      if(drawn){
-        const [ax,ay]=at(.04);
-        const tilt=side*(.14+.31*sin(t+q)*warp);
-        tongues.push([age,ax,ay,reach*(jet?1.15:1.05),-side*(bend*.84+w*1.1),tilt]);
-      }
       for(let j=0;j<32;j++){
         const v=j/32;
         const rough=er*grain(54*v+26*i,45+17*sin(t-4*v));
         const size=w*(1.15-v)*sin(PI*v)**.49*(1-.57*rough);
-        bead(...at(v),size*(drawn ? .65 : 1),1.27,.31*side);
+        bead(...at(v),size,1.27,.31*side);
       }
       const [X,Y]=at(.56);
       if(i%3===1)holes.push([X,Y+side*bend*.19,er*w*(.64+1.43*end),2.21,-side*.26]);
-      if(!drawn)flares.push([at,w,side]);
+      flares.push([at,w,side]);
       emit(i,jet?X:Y,jet?Y:-X,angle+side*.97,k*54);
     }
     for(const hole of holes)bead(...hole,true);
@@ -139,29 +271,11 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
         temp[k]=min((h-.46)*5,(h-.5)*1.12+burn+wave);
       }
     }
-    if(p.ink&&jet){
-      // Faster fuel overtakes the leading edge and folds back on itself.
-      for(let i=0;i<5;i++){
-        const age=sustain?wrap(tauFrame+i*.382):ramp(f,1+i,12+i);
-        const side=i%2?-1:1,k=sin(PI*age)**.73;
-        const u=rise*(.63+.36*age),x=origin+length*u;
-        const y=centre(u)+side*(35+31*age)*k-64*end;
-        const len=(109+38*cos(i*13+seed))*k;
-        tongues.push([age,x,y,len,side*k*(47+29*warp),PI-side*(.23-.54*age)]);
-      }
-    }
-    if(p.ink)for(const args of tongues)inkFlame(c,...args,[deep,main,hot,gold]);
     grid.layers([deep,main,hot,gold,pale,white],[.21,.56,.83,1.16,1.32]);
     for(const [at,w,side] of flares){
       const tip=curve(v=>at(.66+.34*v),v=>w*.49*sin(PI*v)**.88*(1-v),20);
       band(tip,-1,1,main);
       band(tip,-.66*side,.34*side,gold);
-    }
-    if(p.ink){
-      for(let j=0;j<tongues.length;j+=(jet?3:4)){
-        const [age,x,y,len,w,a]=tongues[j];
-        inkFlame(c,age,x,y,len*.87,w*.64,a,[hot,gold,gold,pale]);
-      }
     }
     if(jet&&live>0){
       // The bright nozzle streak stretches into the flow, losing its

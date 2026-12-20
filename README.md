@@ -14,17 +14,17 @@
 
 ## 手绘实验
 
-选择月斩、液体或火焰，在“轮廓”下勾选“手绘实验”。暂停在第 6 帧切换开关，就能对照同一个种子、颜色和动作。默认关闭，原有配方继续使用原版。保存实验配方会记录 `ink: true`，导出文件名带有 `-ink`。
+选择月斩、液体或火焰，在“轮廓”下勾选“手绘实验”。暂停在第 6 帧切换开关，就能对照同一个种子、颜色和动作。开关默认关闭。未开启手绘的配方保持原样，已保存 `ink: true` 的配方会使用新版手绘效果，导出文件名带有 `-ink`。
 
 ![燃烧、飞溅和弦月的同参数对比，上排原版，下排手绘实验](examples/ink-trial.gif)
 
 | 预设与三个轮廓的对比 | 观察重点 | 示例配方 |
 | --- | --- | --- |
-| [月斩](examples/ink-slash.gif) | 干刷的细丝沿挥刀方向展开。试试反向挥斩和不同的破碎程度。 | [弦月](examples/slash-ink.json) |
-| [液体](examples/ink-liquid.gif) | 浪头向外翻卷，在水流上方甩出小水滴。 | [飞溅](examples/liquid-ink.json) |
-| [火焰](examples/ink-flame.gif) | 火舌前后交错，喷流前端向后回卷。关闭无缝循环可以看余焰离开喷口。 | [喷火循环](examples/flame-ink-loop.json) |
+| [月斩](examples/ink-slash.gif) | 亮刃沿圆弧扫过，内侧的色块和少量细丝随刀尾散开。 | [弦月](examples/slash-ink.json) |
+| [液体](examples/ink-liquid.gif) | 飞溅的水幕左右错开，卷浪的浪头向前探出，再向内翻落。 | [飞溅](examples/liquid-ink.json) |
+| [火焰](examples/ink-flame.gif) | 焰心和外焰一起摆动，小火舌从两侧脱离。关闭无缝循环可以看余焰离开喷口。 | [喷火循环](examples/flame-ink-loop.json) |
 
-对比动图以 14 FPS 播放。手绘实验指由自定义曲线、关键帧和干刷素材驱动的风格，轮廓位置、力度、着色和消散仍由生成器计算。
+对比动图以 14 FPS 播放。另有[两版手绘效果对照](examples/ink-revision.gif)，上排是初版，下排是新版，种子、颜色和动作参数相同。
 
 ## 暗影、枪火和拖尾
 
@@ -246,7 +246,7 @@
 
 普通使用和导出无需安装绘画软件。生成器直接读取 [离线数据](src/art-data.js)，由 [绘制代码](src/ink.js) 按动作进度采样。
 
-- [火舌](tools/art/flame.anicraft)和[浪花](tools/art/foam.anicraft)可用 AniCraft 编辑。两个 256 × 256 文档都在第 1、6、11、16、21 帧设置轮廓，第 21 帧重复首帧以闭合补间。每个轮廓保持一个闭合的三次贝塞尔路径，控制点数量和顺序一致。火舌使用完整路径，水体沿浪花的前两段曲线生成水流并参与统一着色。
+- [火舌](tools/art/flame.anicraft)和[浪花](tools/art/foam.anicraft)可用 AniCraft 编辑。两个 256 × 256 文档都在第 1、6、11、16、21 帧设置轮廓，第 21 帧重复首帧以闭合补间。每个轮廓保持一个闭合的三次贝塞尔路径，控制点数量和顺序一致。侧焰和余焰使用完整火舌路径，主体在 [paintedFire](src/motion.js) 中分层绘制，随火舌第三段曲线的端点摆动。水体沿浪花的前两段曲线生成水流并参与统一着色。
 - [干刷](tools/art/ink.ora)可用 Krita 编辑。保留透明背景，分别调整主笔触、刷毛和飞白颗粒。编译只读取合成后的透明度，刀光的颜色取自当前配方。
 - 重新生成数据时，在仓库根目录执行 `node tools/compile-art.mjs`。需要 Node.js、AniCraft CLI、Krita 和 ImageMagick 的 `convert` 命令。如果已用 Krita 导出透明笔触，执行 `node tools/compile-art.mjs /路径/ink.png` 可跳过 Krita 的启动步骤。更新后刷新页面检查原版与实验版。
 

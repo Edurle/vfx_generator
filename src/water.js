@@ -1,4 +1,4 @@
-function waterField(c){
+function waterField(c,drawn){
   const {sin,cos,sqrt,max,abs,min}=Math;
   const {n,N,step,field,light,bead,contour}=celField(c);
   function paint(ink,edge,main,sky,glint,t,highlights){
@@ -19,10 +19,10 @@ function waterField(c){
     c.save();c.translate(-256,-256);c.scale(step,step);c.lineJoin='round';
     contour(field,.5,edge,ink,3.25);
     c.clip();
-    contour(light,.325,main,ink,1.1);
+    contour(light,.325,main,drawn?null:ink,1.1);
     contour(light,.755,sky);
-    contour(light,1.035,glint);
-    contour(light,1.16,'white');
+    if(!drawn)contour(light,1.035,glint);
+    contour(light,drawn?1.09:1.16,'white');
     c.scale(1/step,1/step);c.translate(256,256);highlights();
     c.restore();
   }
@@ -44,7 +44,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
   const hue=!delta?0:60*(high===r?(g-b)/delta:high===g?2+(b-r)/delta:4+(r-g)/delta);
   const tint=(offset,L)=>'hsl('+(hue+offset*(hue>92&&hue<235?1:-1))+' '+min(100,delta*180)+'% '+L+'%)';
   const main=p.color,ink=tint(28,17),deep=tint(17,41),sky=tint(-11,67),glint=tint(-16,86);
-  const {bead,paint}=waterField(c);
+  const {bead,paint}=waterField(c,p.ink);
   const crests=[];
   const bands=[],sparkles=[],holes=[],spray=[],elements=[],landings=[];
   const floor=119,energy=.82+.23*p.force/100;
@@ -76,6 +76,14 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
           c.lineTo(x+hi*w*nx,y+hi*w*ny);
         }
         c.closePath();c.fillStyle=color;c.fill();
+      }
+      if(p.ink){
+        if(shade)stripe(-.64,.84,deep);
+        else{
+          stripe(-1,.88,sky);
+          stripe(-.94,-.45,'#fff');
+        }
+        continue;
       }
       stripe(-1,1,shade?deep:sky);
       stripe(-1,shade?-.87:-.62,shade?ink:glint);
@@ -131,7 +139,8 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       const [x,y]=at(v);
       const wave=31*v-2*t+q,tear=grain(v*65+id*18,38+9*cos(t+v*4));
       const k=1+.16*sin(wave)+.1*sin(2.5*wave)+.13*cos(v*15-t+q);
-      const w=radius(v,i/count)*max(0,k-rough*erosion*tear);
+      const motion=p.ink?.56+.44*k:k;
+      const w=radius(v,i/count)*max(0,motion-rough*erosion*tear);
       if(w<2.6&&id>=20)continue;
       const d=warp*(4*sin(25*v+q-t)+3*cos(41*v-t*2+q));
       bead(x+d,y+flow(x*.32,y*.32)*13,w);
@@ -141,7 +150,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
   // along the local normal and gravity turns the tips back down.
   function flecks(id,at,lo,hi,n,strength,side){
     const rng=stream(90+id);
-    for(let j=0;j<n;j++){
+    for(let j=0;j<(p.ink?n*.45:n);j++){
       const v=wrap(phase*2+rng()),u=lo+(hi-lo)*v;
       const size=(2+7*rng()**2)*strength*sin(PI*v)**.62;
       const [x,y]=at(u),[X,Y]=at(u+.001);
@@ -193,7 +202,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     const rng=stream(1);
     // A ragged crown: each finger has its own apex and momentum. The web
     // between adjacent fingers collapses sooner than the thick tips.
-    const jets=[[-171,109],[-103,200],[-51,290],[41,162],[102,231],[183,105]];
+    const jets=p.ink?[[-167,98],[-111,179],[-38,276],[61,204],[149,126]]:[[-171,109],[-103,200],[-51,290],[41,162],[102,231],[183,105]];
     const paths=jets.map(([dx,h],i)=>{
       const q=seed+i*2.44;
       const height=energy*(h+39*(rng()-.5))*(sustain?.84+.15*cos(q+t):1);
@@ -201,21 +210,21 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       const age=sustain?.86+.11*sin(t+q):max(0,(f+.6-wait)/(4.6+h*.006));
       const speed=age*(2-age),rise=clamp(speed);
       const reach=dx*(.89+.2*rng())*(sustain?1+.1*cos(q+t):min(age**.8,1.21));
-      const turn=(14+45*rng())*side;
+      const turn=(14+45*rng())*side+(p.ink?side*(i===2?133:83):0);
       const at=v=>[reach*v+turn*(v*v-v)*rise+9*warp*sin(v*8+q-t)*v,
         floor-11-height*rise*(v+.22*sin(PI*v))+14*v*sin(q+v*4-t)];
       const release=sustain?0:smooth(age,1.02,1.86);
       const k=smooth(age,0,.65)*(1-smooth(age,1.34,2.06));
-      const width=(i===2?38:21+11*rng())*k;
+      const width=(i===2?38:21+11*rng())*k*(p.ink?1.14:1);
       thread(i,at,release,1,(v,u)=>width*(1.14-.72*v)*(.68+.35*sin(PI*u)),
         .25+.97*release);
       flecks(i,at,.41,1.17,6,k*rise,side);
       band(at,max(.02,release),.94,width*.34,side*width*.15,true);
-      band(at,max(.15,release),.99,width*.29,-width*.24);
+      band(at,max(.15,release),.99,width*(p.ink?.39:.29),-width*.24);
       const [x,y]=at(1);
-      if(p.ink){
+      if(p.ink&&(i===2||i===3)){
         const size=width*rise;
-        crests.push([phase+i*.23,...at(.72),side*size*(1.97+.77*cos(q+t)),size*(1.9+.84*sin(q+t)),side*(-.27+.29*sin(q+t))]);
+        crests.push([phase+i*.23,...at(.74),side*size*(1.91+.45*cos(q+t)),size*(1.16+.24*sin(q+t)),side*(-.19+.19*sin(q+t))]);
       }
       bead(x,y,width*.56);
       sparkles.push([x,y,width*.54]);
@@ -227,7 +236,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       if(power<.2)break;
       for(let j=1;j<9;j++){
         const v=j/9;
-        const lip=(.92-.48*sin(PI*v)**.61+.11*cos(t+i*3+v*4))*power;
+        const lip=(.92-(p.ink?.32:.48)*sin(PI*v)**.61+.11*cos(t+i*3+v*4))*power;
         const at=u=>{
           const a=paths[i](u),b=paths[i+1](u);
           return [a[0]*(1-v)+b[0]*v,a[1]*(1-v)+b[1]*v];
@@ -240,7 +249,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
         if(j===5){
           const u=wrap(phase+seed+i*.21);
           const [x,y]=at(lip*(.32+.59*u));
-          cut(x,y,(12+17*fall)*erosion*power*sin(PI*u),2.2,-2.5+i*.45);
+          cut(x,y,((p.ink?6:12)+17*fall)*erosion*power*sin(PI*u),2.2,-2.5+i*.45);
         }
       }
     }
@@ -250,7 +259,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       thread(9+side,at,0,1,v=>23*wet*(1-.57*v),.36+.8*fall);
       band(at,0,.96,10*wet,-side*7);
     }
-    scatter(1,65,(rand,i)=>{
+    scatter(1,p.ink?34:65,(rand,i)=>{
       const side=i%2?1:-1;
       const vx=side*(6+rand()*19);
       return [side*rand()*73,floor-13-rand()*34,vx,-(38+rand()*38)*(1-abs(vx)*.006)*energy];
@@ -283,9 +292,9 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       band(at,tail,min(.8,head),k*7,side*5,true);
       band(at,max(.19,tail),head,k*6,-side*4);
       const [x,y]=at(head);
-      if(p.ink&&i%3!==2){
+      if(p.ink&&i>=4){
         const size=k*smooth(head,.21,.57)*(1-smooth(tail,.22,.65))*(.87+.17*cos(t+q));
-        crests.push([phase+i*.31,...at(.29),side*76*size,(26+i*5)*size,side*.13]);
+        crests.push([phase+i*.31,...at(.29),side*91*size,(19+i*4)*size,side*.13]);
       }
       bead(x,y,k*(18-9*head));
       sparkles.push([x,y,k*(17-9*head)]);
@@ -299,7 +308,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
         bead(x+dx,y+dy,r,1+.72*abs(2*u-1),atan2(2*u-1,side*.23));
       }
     }
-    scatter(2,52,(rand,i)=>[(rand()-.5)*53,-112+65*rand(),(i%2?1:-1)*(1+rand()*16),-15-rand()*29],2,5);
+    scatter(2,p.ink?28:52,(rand,i)=>[(rand()-.5)*53,-112+65*rand(),(i%2?1:-1)*(1+rand()*16),-15-rand()*29],2,5);
   }
 
   function wave(){
@@ -315,33 +324,40 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     function arc(v){
       const a=-3.58+v*5.74,rad=157-78*v;
       const push=crash*(85*sin(PI*min(1,v*1.62))-48*smooth(v,.41,.72));
-      const x=(run+25+rad*cos(a)+16*sin(12*v-t+seed)*warp+push)*(.59+.41*start);
-      const gravity=fallLip*(92*v*v+172*smooth(v,.25,.77));
+      // Let the foot drag behind as the crest leans into the break.
+      // The leading lip curls back under while the sheet catches up.
+      const lean=p.ink?(-25+86*smooth(v,.015,.32)-38*smooth(v,.28,.58)-38*smooth(v,.55,.77)
+        +16*sin(t-3*v)*sin(PI*v))*(1-crash):0;
+      const x=(run+25+lean+rad*cos(a)+16*sin(12*v-t+seed)*warp+push)*(.59+.41*start);
+      const overturn=p.ink?(21*smooth(v,.51,.72)+45*(1-smooth(v,.05,.4)))*(1-crash):0;
+      const gravity=overturn+fallLip*(92*v*v+172*smooth(v,.25,.77));
       const y=floor-rise*max(4,(141-rad*sin(a))*energy-gravity);
       return [x,y];
     }
-    const core=v=>(51-30*v+7*cos(v*22-2*t)+4*cos(v*36+t))*rise;
+    const crestWidth=v=>p.ink?21*smooth(v,.28,.63):0;
+    const core=v=>(51-30*v+crestWidth(v)+7*cos(v*22-2*t)+4*cos(v*36+t))*rise;
     const breakUp=sustain?.18+.14*cos(t):smooth(f,6,10);
     // Water drawn up along the back leaves a hollow beneath the lip.
     for(let i=0;i<5;i++){
       const at=v=>{
         const [x,y]=arc(v*min(tip,.415));
-        return [x+(-98+(i-2)*26-x)*(1-v)**2,
+        const foot=p.ink?-100+(i-2)*37:-98+(i-2)*26;
+        return [x+(foot-x)*(1-v)**(p.ink?1:2),
           floor+(y-floor)*(1-(1-v)**2)+8*(1-v)*sin(i*4+v*7-t)];
       };
-      thread(i,at,0,1,v=>(31+9*sin(5*v+t+i))*rise,.13);
-      band(at,.02,.87,rise*(i%2?12:16),0,i%2===0);
+      thread(i,at,0,1,v=>((p.ink?40:31)+9*sin(5*v+t+i))*rise,.13);
+      if(!p.ink||i%2===0)band(at,.02,.87,rise*(i%2?12:16),0,p.ink?i!==2:i%2===0);
     }
     thread(7,arc,0,tip,v=>core(v)*(1-breakUp*smooth(v,.29,.59)),.33+.8*fall);
     // The lip rolls over the faster outside layer, then tears off.
     const lip=v=>{
       const [x,y]=arc(v);
-      const a=-3.58+v*5.74,d=rise*(27+13*sin(19*v-2*t));
+      const a=-3.58+v*5.74,d=rise*(27+crestWidth(v)+13*sin(19*v-2*t));
       return [x+d*cos(a),min(floor,y+d*sin(a)+breakUp*94*v*v)];
     };
     if(tip>.28){
       thread(11,lip,.28,tip,(v,u)=>rise*(12+12*u)*(1-.93*breakUp),.86+breakUp);
-      band(lip,.28,tip,10*rise,-4);
+      band(lip,.28,tip,(p.ink?17:10)*rise,-4);
       flecks(11,lip,.24,tip,22,rise,-1);
     }
     for(let i=0;i<21;i++){
@@ -354,13 +370,13 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       bead(x+d*cos(a),y+d*sin(a),h,1.3,a+PI/2);
       if(i%3===0)sparkles.push([x+d*cos(a),y+d*sin(a),h*.72]);
       if(i%3===1)emit(i,x+d*cos(a),y+d*sin(a),a+.23,h*3.9);
-      if(i%2===1)cut(x-.49*d*cos(a),y-.49*d*sin(a),h*.68*erosion,2.2,a+PI/2);
+      if(i%(p.ink?6:2)===1)cut(x-.49*d*cos(a),y-.49*d*sin(a),h*.68*erosion,2.2,a+PI/2);
     }
     if(p.ink){
-      for(let i=0;i<4;i++){
-        const u=.26+i*.115;
+      for(let i=0;i<2;i++){
+        const u=.27+i*.22;
         const size=rise*(1-crash)*smooth(tip,u-.07,u+.14);
-        crests.push([phase+i*.32,...arc(u),(99-i*6)*size,(54+12*sin(t+i*3))*size,-1.82+u*5.4]);
+        crests.push([phase+i*.32,...arc(u),(129-i*24)*size,(45+9*sin(t+i*3))*size,-1.96+u*5.4]);
       }
     }
     // A shorter, heavier fold rolls forward at impact.
@@ -372,7 +388,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     band(arc,.04,tip,11*rise,14*rise,true);
     band(arc,.12,tip*.81,9*rise,-8*rise);
     band(arc,tip*.52,tip,8*rise,-29*rise);
-    scatter(5,52,rand=>[run+59+82*rand(),-131+67*rand(),4+rand()*14,-17-23*rand()],3.3,4);
+    scatter(5,p.ink?27:52,rand=>[run+59+82*rand(),-131+67*rand(),4+rand()*14,-17-23*rand()],3.3,4);
     if(!sustain)scatter(6,44,rand=>[61+68*rand(),floor,rand()*34-17,-26-rand()*28],6.8,2);
   }
 
@@ -398,7 +414,6 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     if(!at)continue;
     const h=crest[4];
     band(at,.09,.81,h*.118,-h*.058);
-    band(at,.42,.96,h*.053,h*.076,true);
   }
   for(const [x,y,r,aspect,a] of holes)bead(x,y,r,aspect,a,true);
   paint(ink,deep,main,sky,glint,t,highlights);
