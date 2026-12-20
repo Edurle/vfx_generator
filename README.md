@@ -21,10 +21,16 @@
 | 预设与三个轮廓的对比 | 观察重点 | 示例配方 |
 | --- | --- | --- |
 | [月斩](examples/ink-slash.gif) | 亮刃沿圆弧扫过，内侧的色块和少量细丝随刀尾散开。 | [弦月](examples/slash-ink.json) |
-| [液体](examples/ink-liquid.gif) | 飞溅的水幕左右错开，卷浪的浪头向前探出，再向内翻落。 | [飞溅](examples/liquid-ink.json) |
+| [液体](examples/ink-liquid.gif) | 泡沫随水流移动。卷浪向前翻落，撞到水面后向两侧弹起。 | [飞溅](examples/liquid-ink.json) · [卷浪](examples/liquid-ink-wave.json) |
 | [火焰](examples/ink-flame.gif) | 焰心和外焰一起摆动，小火舌从两侧脱离。关闭无缝循环可以看余焰离开喷口。 | [喷火循环](examples/flame-ink-loop.json) |
 
-对比动图以 14 FPS 播放。另有[两版手绘效果对照](examples/ink-revision.gif)，上排是初版，下排是新版，种子、颜色和动作参数相同。
+上方对比动图以 14 FPS 播放。另有[两版手绘效果对照](examples/ink-revision.gif)，上排是初版，下排是新版，种子、颜色和动作参数相同。
+
+### 手绘水体
+
+打开[卷浪配方](examples/liquid-ink-wave.json)，以 16 FPS 查看单次动作。第 6 帧浪头内卷，第 8 帧开始断开，第 12 帧能看到落水后反弹的水花。开启“无缝循环”后，水流持续补入浪头，泡沫沿浪面滚动。改选喷泉可以看到水柱分批落下，改选飞溅可以观察水膜先于水滴收回。
+
+[手绘水体前后对比](examples/ink-foam.gif) · [三个轮廓的持续循环](examples/ink-foam-loop.gif) · [卷浪透明精灵图](examples/liquid-ink-wave-5x4.png)
 
 ## 暗影、枪火和拖尾
 

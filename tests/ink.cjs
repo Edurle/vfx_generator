@@ -23,6 +23,24 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       const active=render(5);
       if(!difference(active,render(5,{ink:false})))throw Error('Ink unavailable '+[type,shape]);
       if(render(19).some(v=>v)||difference(active,render(5)))throw Error('Ink end or seek '+[type,shape]);
+      if(type===8&&shape===2){
+        // In a single break the high crest clears before a smaller fan
+        // rebounds on the right. Ignore the permanent ripples at the base.
+        function coverage(frame){
+          const pixels=render(frame,{sustain:false});
+          let crest=0,fan=0;
+          for(let y=0;y<101;y++)for(let x=0;x<160;x++){
+            if(pixels[4*(160*y+x)+3]<128)continue;
+            if(y<72)crest++;
+            if(y>=75&&x>88)fan++;
+          }
+          return {crest,fan};
+        }
+        const peak=coverage(5),impact=coverage(9),bounce=coverage(11),drain=coverage(16);
+        if(peak.crest<1000||impact.crest>peak.crest*.2||
+          bounce.fan<peak.crest*.15||drain.fan>bounce.fan*.5)
+          throw Error('Hand-drawn wave failed to break, rebound or drain');
+      }
       for(const element of [undefined,'ice','fire','volt']){
         const style={element,sustain:type!==1,reverse:true,warp:87,force:92,angle:-27};
         const start=render(0,style);
