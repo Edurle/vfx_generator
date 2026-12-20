@@ -7,7 +7,7 @@ const palette=['紫电','冰蓝','烈焰','靛蓝','薄荷','蔷薇','琥珀','�
 const labels={force:'力度',warp:'扭曲',erosion:'破碎',glow:'辉光',angle:'方向'};
 const bounds={type:[0,FX.names.length-1],shape:[0,2],force:[0,100],warp:[0,100],erosion:[0,100],glow:[0,100],
   angle:[-180,180],texture:[0,1],seed:[1,999999]};
-const inkStyles={0:'破浪光环',1:'流光刃面',2:'瞬闪锋芒',3:'分支电弧',6:'翻卷爆焰',7:'层叠烟团',8:'翻卷浪花',9:'晶面折光',10:'流动火舌'};
+const inkStyles={0:'破浪光环',1:'流光刃面',2:'瞬闪锋芒',3:'分支电弧',4:'流动光核',5:'翻卷旋臂',6:'翻卷爆焰',7:'层叠烟团',8:'翻卷浪花',9:'晶面折光',10:'流动火舌'};
 const valid=recipe=>{
   if(!recipe||typeof recipe.color!=='string'||!/^#[0-9a-f]{6}$/i.test(recipe.color)||
      (recipe.element!==undefined&&(typeof recipe.element!=='string'||!Object.hasOwn(Elements.colors,recipe.element)))||

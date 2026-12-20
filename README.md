@@ -14,7 +14,7 @@
 
 ## 手绘实验
 
-选择环爆、月斩、打击、雷击、爆炸、烟雾、液体、冰或火焰，在“轮廓”下勾选“手绘实验”。暂停在第 6 帧切换开关，就能对照同一个种子、颜色和动作。开关默认关闭。未开启手绘的配方保持原样，已保存 `ink: true` 的配方会使用新版手绘效果，导出文件名带有 `-ink`。
+选择环爆、月斩、打击、雷击、能量球、旋涡、爆炸、烟雾、液体、冰或火焰，在“轮廓”下勾选“手绘实验”。暂停在第 6 帧切换开关，就能对照同一个种子、颜色和动作。开关默认关闭。未开启手绘的配方保持原样，已保存 `ink: true` 的配方会使用新版手绘效果，导出文件名带有 `-ink`。
 
 ![燃烧、飞溅和弦月的同参数对比，上排原版，下排手绘实验](examples/ink-trial.gif)
 
@@ -24,6 +24,8 @@
 | [月斩](examples/ink-slash.gif) | 亮刃沿圆弧扫过，内侧的色块和少量细丝随刀尾散开。 | [弦月](examples/slash-ink.json) |
 | [打击](examples/ink-hit.gif) | 交叉的两道亮锋先后收回，贯穿沿主轴冲出，重击留下翻转下坠的碎片。 | [贯穿](examples/hit-ink.json) |
 | [雷击](examples/ink-lightning.gif) | 主电弧先触地，回闪沿原路径向上移动。雷阵的三道闪电依次落地。 | [分岔](examples/lightning-ink.json) |
+| [能量球](examples/ink-orb.gif) | 星轨的两条光带在球前后穿行，电浆的暗块分合，日冕的焰舌从球面卷起。 | [电浆循环](examples/orb-ink-loop.json) |
+| [旋涡](examples/ink-vortex.gif) | 双旋向亮心收拢，涡眼保留暗心，龙卷的光带沿漏斗向下翻卷。 | [涡眼循环](examples/vortex-ink-loop.json) |
 | [爆炸](examples/ink-explosion.gif) | 闪光先刺穿轮廓，火团随后翻开。火光退去后，烟团继续上升。 | [爆燃](examples/explosion-ink.json) |
 | [烟雾](examples/ink-smoke.gif) | 尘浪贴地向两侧卷开，升烟逐层上浮，轻缕在转弯处拉出细丝。 | [升烟循环](examples/smoke-ink-loop.json) |
 | [液体](examples/ink-liquid.gif) | 泡沫随水流移动。卷浪向前翻落，撞到水面后向两侧弹起。 | [飞溅](examples/liquid-ink.json) · [卷浪](examples/liquid-ink-wave.json) |
@@ -31,6 +33,16 @@
 | [火焰](examples/ink-flame.gif) | 焰心和外焰一起摆动，小火舌从两侧脱离。关闭无缝循环可以看余焰离开喷口。 | [喷火循环](examples/flame-ink-loop.json) |
 
 上方对比动图以 14 FPS 播放。另有[两版手绘效果对照](examples/ink-revision.gif)，上排是初版，下排是新版，种子、颜色和动作参数相同。
+
+### 手绘能量球与旋涡
+
+打开[电浆配方](examples/orb-ink-loop.json)，观察暗色块连起、分开时，亮核周围的缝隙如何变化。切换到“星轨”可以看到亮点绕到球后再出现。选择“日冕”后可试试琥珀色，调高“扭曲”让外焰向两侧弯曲。
+
+打开[涡眼配方](examples/vortex-ink-loop.json)，观察碎光沿旋臂向中心汇聚。切换到“双旋”可以看到两道亮锋相互追逐，切换到“龙卷”可以看到气流沿漏斗向下移动，底部的光圈跟随落点左右摆动。
+
+两份配方默认开启“无缝循环”。取消勾选后可查看[六种单次动作](examples/ink-energy-shot.gif)。能量球收束后分别留下光轨、电丝和余焰。旋涡从外圈开始收拢，龙卷的尾端先离开地面。动图以 14 FPS 播放，配方保留 24 FPS。
+
+![手绘循环，上排为星轨、电浆、日冕，下排为双旋、涡眼、龙卷](examples/ink-energy.gif)
 
 ### 手绘环爆与打击
 
@@ -272,7 +284,7 @@
 - `src/magic.js` 分别绘制传送、法阵和护盾。空间撕裂沿两条受噪声扰动的边缘开合。星芒阵按对称扇区旋转。护盾碎裂使用 Voronoi 分区切分当前盾面，使碎片携带原来的纹路和元素装饰。
 - `src/motion.js` 沿运动轨迹生成火舌和风带，分别计算火焰主体和脱离主体的余焰。飞弹的弹头和尾迹按不同时间采样同一条路径。
 - `src/ice.js` 用共用截面构造晶体。裂纹出现后，各段沿截面分离，按各自的速度旋转、下落并消散。
-- `src/field.js` 将重叠的形状合并成连续的标量场，用 Marching Squares 提取轮廓。爆炸、烟雾、火焰和液体共用这段代码，分别计算各自的明暗层次。
+- `src/field.js` 将重叠的形状合并成连续的标量场，用 Marching Squares 提取轮廓。爆炸、烟雾、火焰、液体和手绘电浆共用这段代码，分别计算各自的明暗层次。
 - `src/water.js` 沿水流绘制分层亮面，按水滴的抛物线轨迹计算落点和涟漪。水体采用程序化动画，支持直接拖到任意帧。
 - `src/engine.js` 负责逐帧合成，`src/fluids.js` 绘制爆炸和烟雾，`src/elements.js` 在各个动作给出的轨迹上绘制元素细节，`src/energy.js` 绘制雷击、能量球和旋涡，`src/impact.js` 分别绘制打击与环爆，`src/slash.js` 独立绘制月斩的圆周轨迹、刃面和碎片，`src/app.js` 管理编辑和播放，`src/variants.js` 生成候选并缓存当前组已看过的预览帧，`src/export.js` 负责 PNG 和 ZIP 输出。
 - `src/local-textures.js` 是从本地 VFXtexturePack 采样的缓存。Tx_Noise_17_N 的 RG 用于扰动，Tx_Noise_34 和 Tx_Noise_36 的红色通道用于侵蚀。未使用原始示例视频帧作为成品。采样缓存已加入 .gitignore。缺少缓存时工具回退到程序噪声，外观会有变化。
@@ -280,7 +292,7 @@
 
 ### 编辑手绘素材
 
-普通使用和导出无需安装绘画软件。手绘[环爆和打击](src/impact.js)用分段曲线绘制环面、亮锋和速度线，[雷击](src/energy.js)和[冰晶](src/ice.js)由折线和多边形生成，[爆炸和烟雾](src/fluids.js)由贝塞尔曲线生成。月斩、液体和火焰直接读取 [离线数据](src/art-data.js)，由 [绘制代码](src/ink.js) 按动作进度采样。
+普通使用和导出无需安装绘画软件。手绘[环爆和打击](src/impact.js)用分段曲线绘制环面、亮锋和速度线，[能量球和旋涡](src/energy.js)用分层光带和活动轮廓表现流动，[雷击](src/energy.js)和[冰晶](src/ice.js)由折线和多边形生成，[爆炸和烟雾](src/fluids.js)由贝塞尔曲线生成。月斩、液体和火焰直接读取 [离线数据](src/art-data.js)，由 [绘制代码](src/ink.js) 按动作进度采样。
 
 - [火舌](tools/art/flame.anicraft)和[浪花](tools/art/foam.anicraft)可用 AniCraft 编辑。两个 256 × 256 文档都在第 1、6、11、16、21 帧设置轮廓，第 21 帧重复首帧以闭合补间。每个轮廓保持一个闭合的三次贝塞尔路径，控制点数量和顺序一致。侧焰和余焰使用完整火舌路径，主体在 [paintedFire](src/motion.js) 中分层绘制，随火舌第三段曲线的端点摆动。水体沿浪花的前两段曲线生成水流并参与统一着色。
 - [干刷](tools/art/ink.ora)可用 Krita 编辑。保留透明背景，分别调整主笔触、刷毛和飞白颗粒。编译只读取合成后的透明度，刀光的颜色取自当前配方。
@@ -288,7 +300,7 @@
 
 ## 验证
 
-安装 playwright-core 并提供可执行的 Chromium 路径后运行 `BROWSER=/路径/chrome node tests/check.cjs`。浏览器测试覆盖配方、控制项、动作、循环接缝、变体锁定、历史回退和应用后的画面一致性。使用 `python3 tests/exports.py 临时目录` 检查环爆，再分别对临时目录下的 `hit`、`slash`、`lightning`、`orb-loop`、`vortex-loop`、`explosion`、`smoke-loop`、`liquid`、`ice`、`flame-loop`、`wind-loop`、`missile`、`teleport`、`sigil-loop`、`shield`、`shield-spawn`、`shield-idle-loop`、`shield-hit`、`shield-break`、`rock`、`nature`、`heal-loop`、`shadow-loop`、`gunfire`、`trail`、`slash-fire`、`hit-ice`、`orb-volt-loop`、`ring-ink`、`slash-ink`、`hit-ink`、`lightning-ink`、`explosion-ink`、`smoke-ink-loop`、`liquid-ink`、`ice-ink`、`flame-ink-loop` 子目录执行同一命令，核对透明边距、ZIP 校验与三个导出格式的像素一致性。测试临时目录也包含桌面、窄屏、移动端截图及预设总览。
+安装 playwright-core 并提供可执行的 Chromium 路径后运行 `BROWSER=/路径/chrome node tests/check.cjs`。浏览器测试覆盖配方、控制项、动作、循环接缝、变体锁定、历史回退和应用后的画面一致性。使用 `python3 tests/exports.py 临时目录` 检查环爆，再分别对临时目录下的 `hit`、`slash`、`lightning`、`orb-loop`、`vortex-loop`、`explosion`、`smoke-loop`、`liquid`、`ice`、`flame-loop`、`wind-loop`、`missile`、`teleport`、`sigil-loop`、`shield`、`shield-spawn`、`shield-idle-loop`、`shield-hit`、`shield-break`、`rock`、`nature`、`heal-loop`、`shadow-loop`、`gunfire`、`trail`、`slash-fire`、`hit-ice`、`orb-volt-loop`、`ring-ink`、`slash-ink`、`hit-ink`、`lightning-ink`、`orb-ink-loop`、`vortex-ink-loop`、`explosion-ink`、`smoke-ink-loop`、`liquid-ink`、`ice-ink`、`flame-ink-loop` 子目录执行同一命令，核对透明边距、ZIP 校验与三个导出格式的像素一致性。测试临时目录也包含桌面、窄屏、移动端截图及预设总览。
 
 ## 实现顺序
 

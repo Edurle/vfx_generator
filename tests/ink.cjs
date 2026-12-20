@@ -14,7 +14,7 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       }
       return total;
     }
-    for(const type of [0,1,2,3,6,7,8,9,10])for(const shape of [0,1,2]){
+    for(const type of [0,1,2,3,4,5,6,7,8,9,10])for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],ink:true,glow:0};
       function render(f,props={}){
         FX.draw(c,{...p,...props},f);
@@ -23,7 +23,7 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       const active=render(5);
       if(!difference(active,render(5,{ink:false})))throw Error('Ink unavailable '+[type,shape]);
       if(render(19).some(v=>v)||difference(active,render(5)))throw Error('Ink end or seek '+[type,shape]);
-      if([0,2,3,6,7,9].includes(type)){
+      if([0,2,3,4,5,6,7,9].includes(type)){
         const coverage=frame=>{
           const data=render(frame);
           let filled=0,lit=0,center=0,distance=0;
@@ -53,6 +53,16 @@ module.exports=async function checkInk(page,dir,download,exportAll){
           if(contact.lit<150||coverage(2).filled>contact.filled*.5||
             coverage(7).lit>=coverage(8).lit||late.filled>contact.filled*.28)
             throw Error('Ink lightning leader, contact or return stroke '+shape);
+        }else if(type===4||type===5){
+          if(peak.filled<1800||coverage(0).filled>peak.filled*.15||late.filled<80||
+            coverage(17).filled>peak.filled*.14||type===5&&late.radius>=peak.radius*.76)
+            throw Error('Ink charge or collapse '+[type,shape]);
+          // Check all twenty actual playback steps, including frame 19 to 0.
+          const loop=Array.from({length:20},(_,i)=>render(i,{sustain:true}));
+          const steps=loop.map((image,i)=>difference(image,loop[(i+1)%20]));
+          const mean=steps.reduce((a,b)=>a+b)/20;
+          if(!mean||Math.min(...steps)<mean*.26||steps.at(-1)>mean*1.65)
+            throw Error('Ink stalled or jumped '+[type,shape,steps.at(-1)/mean]);
         }else if(peak.filled<300||late.filled<50||coverage(18).filled>peak.filled*.24){
           throw Error('Ink growth or dissipation '+[type,shape]);
         }
@@ -96,9 +106,11 @@ module.exports=async function checkInk(page,dir,download,exportAll){
     }
   });
   const preset=n=>page.locator('#library button').nth(n).click();
-  await preset(4);
+  await preset(11);
   assert.ok(!await page.isVisible('#ink-mode'));
-  for(const [type,id] of [[0,'ring-ink'],[1,'slash-ink'],[2,'hit-ink'],[3,'lightning-ink'],[6,'explosion-ink'],[7,'smoke-ink-loop'],[8,'liquid-ink'],[9,'ice-ink'],[10,'flame-ink-loop']]){
+  for(const [type,id] of [[0,'ring-ink'],[1,'slash-ink'],[2,'hit-ink'],[3,'lightning-ink'],
+    [4,'orb-ink-loop'],[5,'vortex-ink-loop'],[6,'explosion-ink'],[7,'smoke-ink-loop'],
+    [8,'liquid-ink'],[9,'ice-ink'],[10,'flame-ink-loop']]){
     await preset(type);
     assert.ok(!await page.isChecked('#ink-mode'));
     await page.check('#ink-mode');
@@ -114,10 +126,11 @@ module.exports=async function checkInk(page,dir,download,exportAll){
     const full=path.join(dir,file);
     const {recipe}=JSON.parse(fs.readFileSync(full,'utf8'));
     assert.ok(recipe.ink&&recipe.seed===3&&recipe.shape===1&&recipe.angle===(type===3?18:0));
+    assert.equal(!!recipe.sustain,id.endsWith('-loop'));
     await page.click('#reset');
     await page.setInputFiles('#file',full);
     await page.waitForFunction(()=>document.querySelector('#ink-mode').checked);
     await exportAll(id);
   }
-  console.log('Twenty-seven ink outlines, 36 loop joins, undo, variants, recipes and export passed');
+  console.log('Thirty-three ink outlines, 60 loop joins, undo, variants, recipes and export passed');
 };
