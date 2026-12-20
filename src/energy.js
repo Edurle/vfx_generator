@@ -15,6 +15,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
   const cool=hue>=60&&hue<=230?1:-1;
   const ink=tint(cool*50,13),deep=tint(cool*39,34),shadow=tint(cool*22,49);
   const main=p.color,light=tint(-cool*19,72),pale=tint(-cool*14,91),white='#fff';
+  const smooth=(v,a,b)=>{const u=clamp((v-a)/(b-a));return u*u*(3-2*u)};
   function gradient(x,y,r,stops){
     const paint=c.createRadialGradient(x,y,0,x,y,r);
     for(const [at,color] of stops)paint.addColorStop(at,color);
@@ -110,7 +111,9 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         const [a,b]=line.at(-1),[x,h]=pts[Math.ceil(reach)];
         line.push([a+(x-a)*(reach%1),b+(h-b)*(reach%1),.4]);
       }
-      const power=pulse*(side ? .51 : 1)*(.57+force*.65);
+      // A return stroke travels up the ionised channel. Secondary
+      // channels peak just after the central strike.
+      const power=(side?pulse*.4+(frame===(side>0?6:7)?.51:0):pulse)*(.57+force*.65);
       if(line.length<2||!power)return;
       for(let i=1;i<pts.length-1;i++){
         const [x,h]=pts[i],s=i%2?mirror:-mirror;
@@ -118,12 +121,17 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         const flick=.68+.31*sin(frame*1.68+i*5);
         const attenuation=clamp(1-er*grain(x,h)*age*2);
         if(i<first||i>=reach||kind===0)continue;
-        const w=(kind===1?6.6:2.3)*power**.6*flick*attenuation;
+        const leader=clamp((reach-i)*.93);
+        const w=(kind===1?5.9:2.8)*power**.6*flick*attenuation*leader;
         const j=.24+.2*cos(seed+i*47),slope=sin(seed+i*73);
         const branch=[[x,h,1.4],[x+dx*(j+.24),h+dy*slope*.22,.86],[x+dx*(j+.1),h+dy*.38,1],
           [x+dx*.81,h+dy*(.52-.16*slope),.67],[x+dx*(.8-j*.33),h+dy*.61,.6],[x+dx,h+dy,0]];
+        for(const pt of branch){
+          pt[0]=x+(pt[0]-x)*leader;
+          pt[1]=h+(pt[1]-h)*leader;
+        }
         arc(branch,w);
-        arc([branch[2],[x+dx*.55,h+dy*.77,.5],[x+dx*.73,h+dy,0]],w*.45,false);
+        if(leader>.94)arc([branch[2],[x+dx*.55,h+dy*.77,.5],[x+dx*.73,h+dy,0]],w*.45,false);
         if(i%2)spark(x,h,.19,w*6,w*.84,light);
       }
       for(const [x,h] of line)aura(x,h,69,main,power*.65);
@@ -134,7 +142,26 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
           el.emit(i+first+side*13,x,y,dir,(side?42:68)*Math.sqrt(power));
         }
       }
-      arc(line,11*power);
+      // Add smaller, short-lived forks between the major bends. Their
+      // roots stay on the channel even as the electrical front advances.
+      const detail=random(seed+1967+side);
+      const trunk=[line[0]];
+      for(let i=1;i<line.length;i++){
+        const [x0,y0]=line[i-1],[x1,y1]=line[i],dx=x1-x0,dy=y1-y0;
+        const bend=(detail()-.5)*(.31+warp*.45)*sin(i*7+frame*1.41);
+        const x=x0+dx*.46+dy*bend,y=y0+dy*.46-dx*bend;
+        const surge=1.25*clamp(1-abs(y-(124-111*(frame-3)))/105);
+        trunk.push([x,y,.32+.39*detail()+surge],line[i]);
+        const w=power*(.45+.55*sin(i*1.78+frame))*(1-er*grain(x,y)*age);
+        const s=i%2?-1:1,L=s*(14+detail()*22);
+        arc([[x0,y0,0],[x+L,y-7,.91],[x+L*.54,y+5,.5],[x1,y1,0]],3.4*w,false,false);
+        if(w>.31)spark(x,y,.46,w*22,w*4,white,.27);
+      }
+      arc(trunk,10*power);
+      if(side&&travel===1){
+        aura(side*100,y,57,main,power*1.7);
+        spark(side*100,y,0,85*power,12*power,pale,.43);
+      }
       const [x,h]=line.at(-1);
       if(travel<1)spark(x,h,1.25,29,7,white);
       else if(!first)spark(...pts[0].slice(0,2),.2,power*35,power*5,pale);
@@ -146,6 +173,18 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     // The contact stays anchored while the flare dies, the wave spreads and
     // the ejected specks drop back under gravity.
     c.translate(0,y);
+    // Filaments crawl across the ground after the flash has vanished.
+    for(let i=0;i<9;i++){
+      const u=clamp((frame-3-i%4)/12),a=seed+i*2.4;
+      const r=(176+17*sin(i))*u**.59;
+      const trail=[];
+      for(let j=0;j<7;j++){
+        const v=j/6,b=a+.28*sin(j*9+i+u*4);
+        const d=r*(.32+v*.79);
+        trail.push([d*cos(b),.34*d*sin(b),sin(v*PI)**.5]);
+      }
+      arc(trail,3.6*sin(PI*u)*(1-er*grain(i*48,u*77)),i%2===0,false);
+    }
     const rand=random(seed+122),flash=clamp(pulse*1.28),radius=wave*(136+force*66);
     aura(0,0,160,main,1.5*flash);
     for(let j=0;j<7;j++){
@@ -179,8 +218,9 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
   }
   function orb(){
     const rand=random(seed),spin=rand()*tau;
-    const breath=sin(t+spin),charge=rise*(1-end**2);
-    const size=(.73+force*.34)*charge*(1+.035*breath);
+    const release=smooth(end,.23,.89);
+    const breath=sin(t+spin),charge=rise*(1+.13*sin(PI*release)-.97*release);
+    const size=(.73+force*.34)*charge*(1+.065*breath);
     const R=123;
     c.save();c.scale(size,size);
     aura(0,0,234,shadow,1.2);aura(-20,-22,188,main,.86);
@@ -208,24 +248,38 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     const count=[5,7,9][kind],step=tau/count;
     function border(i,u){
       const a=step*i+spin;
-      return a+(.16+.13*warp)*step*sin(a*3+t+.95*u)+.13*sin(t+a*2-3*u)
+      return a+.48*sin(t+spin)+(.21+.15*warp)*step*sin(a*3+t+1.15*u)+.19*sin(2*t+a*2-3*u)
         +(kind===0?1.65:kind===1 ? .34 : -.81)*u;
     }
     for(let i=0;i<count;i++){
       const off=rand()*tau,z=cos(t+off),pulse=sin(t+off);
-      const inner=28+rand()*24+z*15,outer=107+11*pulse;
+      const inner=28+rand()*22+z*16,outer=101+15*pulse;
+      const swelling=.77+.2*sin(t+off*2)+.12*sin(2*t+off);
       const points=[];
       const facets=el?.ice ? 9 : 76;
       for(let j=0;j<facets;j++){
         const a=tau*j/facets;
         // Rounded sectors stretch radially as the membrane folds.
         const u=.5+.5*Math.sign(sin(a))*abs(sin(a))**.74;
-        const v=.5+(.43+.051*z)*Math.sign(cos(a))*abs(cos(a))**.72;
+        const v=.5+.49*swelling*Math.sign(cos(a))*abs(cos(a))**.78;
         const angle=border(i,u)*(1-v)+border(i+1,u)*v;
         const rr=inner+(outer-inner)*u+warp*5*sin(a*3+off+t)+(el?el.edgeWave(a)*19:0);
-        points.push(polar(angle,rr));
+        const [px,py]=polar(angle,rr);
+        const drift=(1-u)*16;
+        points.push([px+drift*cos(t+spin),py+drift*sin(t+spin)]);
       }
       poly(points,cells);
+      c.save();c.clip();
+      const near=border(i,.5)+step*.45;
+      const [sx,sy]=polar(near,83);
+      const refraction=gradient(sx,sy,52,[[0,deep],[.64,shadow],[1,'transparent']]);
+      c.globalAlpha*=.66;
+      disk(sx,sy,52,refraction);
+      c.restore();
+      const bead=wrap(phase+off/tau);
+      const radius=32+77*bead;
+      disk(...polar(border(i,bead)+step*.41,radius),11*sin(PI*bead)**2,main);
+      disk(...polar(border(i,bead)+step*.44,radius),8*sin(PI*bead)**2,cells);
       const angle=border(i,.84)+.03;
       const [x,y]=polar(angle,93+z*16);
       if(kind===1){
@@ -242,11 +296,17 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       const len=clamp(1-er*grain(x+7*cos(t),y+6*sin(t))*.95);
       crescent(r,r,a,.53*len,1+rand()*6,j%3?pale:main);
     }
-    const core=24+4*sin(2*t+.4);
+    // Broad reflected light follows the rim while the plasma slides
+    // underneath. An off-centre core pulls the inner membranes with it.
+    crescent(R-3,R-3,3.24+.24*breath,1.12,7,pale);
+    crescent(R-8,R-8,.2-.23*breath,.75,3,light);
+    const core=23+6*sin(2*t+.4)+17*release;
+    c.save();c.translate(13*cos(t+spin),13*sin(t+spin));
     aura(0,0,87,white,.93);
     disk(0,0,core,white);
     crescent(core+9,core+9,-t,3.83,6,shadow);
     crescent(core+6,core+6,3-t,1.73,5,main);
+    c.restore();
     if(kind===0){
       spark(0,0,.3,88,12,white,.73);
       orbit(true);
@@ -285,10 +345,18 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     c.restore();
     // Single shots throw off a luminous skin as the centre collapses.
     if(end>0){
-      const radius=118+110*end;
+      // Each piece of the skin keeps its tangential velocity.
+      const flash=sin(PI*release)**3;
+      spark(0,0,-.15,205*flash,19*flash,white,.32);
+      aura(0,0,132,light,flash);
       for(let j=0;j<9;j++){
-        const a=spin+.698*j+.41*end;
-        crescent(radius,radius,a,.68*(1-end),12*sin(PI*end),j%2?light:main);
+        const v=clamp((end-.08*(j%4))/.77),k=sin(PI*v);
+        const radius=104+(77+41*cos(7*j))*v;
+        const a=spin+.698*j+v*(1.28+.41*cos(j));
+        const width=(6+14*sin(j*9)**2)*k*(1-.7*er*grain(j*37,v*81));
+        crescent(radius,radius,a,.83*k,width,main);
+        crescent(radius,radius,a,.72*k,width*.44,pale);
+        spark(...polar(a,radius),a+1.12,13*k,4*k,white);
       }
     }
     for(let i=0;i<57;i++){
@@ -313,43 +381,49 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
   }
   function vortex(){
     const rand=random(seed),spin=rand()*tau;
-    const size=(.76+.28*force)*rise*(1-end**2);
+    const collapse=smooth(end,.22,1);
+    const size=(.76+.28*force)*rise*(1-.47*collapse);
     c.scale(size,size);
-    if(kind===2){funnel(rand,spin);return}
-    const arms=kind+2,pitch=tau/arms,eye=kind?40:15;
+    if(kind===2){funnel(rand,spin,collapse);return}
+    const arms=kind+2,pitch=tau/arms,eye=(kind?40:15)*(1-.77*collapse);
     // Advancing by exactly one arm pitch per period permutes the arms.
     // Varying speed along a streamline and moving cuts break rigid rotation.
     const angle=(start,u)=>start+spin+phase*pitch+end*3.2
-      -(kind?4.5:5.3)*u+.16*sin(t-5*u)+.27*warp*cos(9*u+t);
+      -(kind?4.5:5.3)*u+.24*sin(t+6*u)+.39*warp*cos(9*u+t)-collapse*u*1.72;
     const color=gradient(0,0,225,[[0,ink],[.26,deep],[.61,shadow],[1,ink]]);
     const face=gradient(0,0,217,[[0,pale],[.22,main],[.54,shadow],[.8,main],[1,deep]]);
     aura(0,0,225,shadow,1.12);
     if(kind===1){
+      c.save();c.scale(eye/40,eye/40);
       disk(0,0,70,gradient(0,0,70,[[0,ink],[.56,ink],[.59,deep],[1,'transparent']]));
-      crescent(47,47,t,5.8,8,main);
+      crescent(47,47,t,5.8,8,main);c.restore();
     }
     for(let i=0;i<arms;i++){
       const points=[];
+      // Density crests travel inward. On release the outer end unravels
+      // first while the inner part keeps winding around the eye.
+      const reach=1-.88*collapse;
       for(let j=0;j<=144;j++){
-        const u=j/144,a=angle(i*pitch,u);
+        const v=j/144,u=v*reach,a=angle(i*pitch,u);
         const radius=eye+(202-eye)*u+sin(3*a+t)*u*9;
         const [x,y]=polar(a,radius);
         const r=radius+flow(x*.38,y*.38)*22+(el?el.edgeWave(a)*13:0);
-        const profile=pow(sin(PI*u),.85)*(.92+.26*cos(a*2+3*u-t));
+        const current=.5+.5*cos(u*16+2*t+.72*sin(3*a));
+        const profile=pow(sin(PI*v),.69)*(.74+.5*current+.18*cos(a*2+3*u-t));
         const scar=grain(x*.68+8*cos(t),y*.68+7*sin(t));
         const cut=clamp(1-er*(scar-.23)*(1.32+end));
-        const width=(kind?50:69)*profile*(.12+.88*cut)*(1-end**2);
+        const width=(kind?56:78)*profile*(.11+.89*cut)*(1-collapse);
         points.push([...polar(a,r),...polar(a,width)]);
       }
-      ribbon(points,[[-.85,.43,color],[-.55,.44,face],[.12,.46,light],[.32,.47,white]]);
+      ribbon(points,[[-.85,.43,color],[-.55,.44,face],[-.33,-.27,shadow],[.12,.46,light],[.32,.47,white]]);
       // Thin split streams peel away and rejoin the outside of each arm.
       for(let j=0;j<3;j++){
         const trail=[];
         for(let n=0;n<=48;n++){
-          const v=n/48,u=.17+j*.21+.38*v;
+          const v=n/48,u=(.17+j*.21+.38*v)*reach;
           const a=angle(i*pitch,u);
           const r=eye+(202-eye)*u+sin(3*a+t)*u*9;
-          const k=sin(PI*v)*(.65+.34*cos(a-t));
+          const k=sin(PI*v)*(.65+.34*cos(a-t))*(1-collapse);
           trail.push([...polar(a,r+12+k*24),...polar(a,(j+1)*1.72*k)]);
         }
         ribbon(trail,[[-1,1,j===1?pale:main]]);
@@ -360,10 +434,10 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     if(el){
       for(let i=0;i<23;i++){
         const u=wrap(phase+i*.381966);
-        const v=.96-.89*u;
+        const v=(.96-.89*u)*(1-.88*collapse);
         const a=angle((i+u-phase)*pitch,v);
         const r=eye+(202-eye)*v+sin(3*a+t)*v*9;
-        const k=sin(u*PI)**.7;
+        const k=sin(u*PI)**.7*(1-collapse);
         const offset=el.ice?11*k:0;
         const tilt=el.ice ? .62+.2*sin(i*12):1.13;
         el.emit(i,...polar(a,r+offset),a-tilt,(i%3?57:86)*k,el.ice?-.28:.35);
@@ -376,7 +450,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       const extent=(i<13 ? .09 : rand()**3*.061+.004)*k;
       const points=[];
       for(let j=0;j<=20;j++){
-        const v=1-u+extent*(j/20-.5);
+        const v=(1-u+extent*(j/20-.5))*(1-.76*collapse);
         // Unlike arms, individual motes cannot swap places at the seam.
         const a=angle(a0,v)-phase*pitch-u*1.53,r=eye+190*v;
         const [x,y]=polar(a,r);
@@ -390,20 +464,28 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       }
     }
     crescent(eye+6,eye+6,-t,4.3,3,pale);
+    if(kind){
+      for(let j=0;j<3;j++){
+        const u=wrap(phase+j/3),r=(eye+47*(1-u))*(1-collapse);
+        crescent(r,r,spin+u*5+j*2.4,2.51,8*sin(PI*u)*(1-collapse),j?main:white);
+      }
+    }
     if(!kind){
       aura(0,0,58,main,1.4);spark(0,0,.11,54,7,white);
     }
   }
-  function funnel(rand,spin){
+  function funnel(rand,spin,collapse){
     // Project a helix with a wide mouth and a curved, tapering tail.
-    const centre=v=>[39*sin(4*v+t)*v,-113+279*v];
+    const centre=v=>[(49+32*warp)*sin(4*v+t)*v,-113+279*v*(1-collapse*.82)];
+    const mouth=1-collapse*.92;
     const helix=(v,a)=>{
-      const [x,y]=centre(v),r=17+165*(1-v)**2;
+      const [x,y]=centre(v),r=(17+165*(1-v)**2)*mouth*(1+.1*sin(13*v-2*t)+.06*sin(3*a+t));
       return [x+r*cos(a),y+.29*r*sin(a)];
     };
     aura(0,-60,205,shadow,.85);
-    c.save();c.translate(0,-113);c.scale(1,.29);
+    c.save();c.translate(0,-113);c.scale(mouth,.29*mouth);
     disk(0,0,171,gradient(0,0,171,[[0,ink],[.56,deep],[.85,shadow],[1,main]]));
+    disk(0,0,65,ink);
     for(let i=0;i<4;i++){
       const u=wrap(phase+i*.25),r=158-120*u;
       crescent(r,r,spin+t+1.6*i,5,9*sin(PI*u),light);
@@ -421,7 +503,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
           const [x,y]=helix(v,a);
           const k=sin(PI*u)**.61*(1-v)**.66*clamp(v0*19)*clamp((1-v0)*19);
           const cut=clamp(1-er*grain(x*.55,y*.55)*.86);
-          const w=k*(22+28*cut);
+          const w=k*(22+28*cut)*mouth;
           points.push([x,y+flow(x,y)*15,0,w]);
         }
         ribbon(points,front?[[-.55,1,deep],[-.64,.5,shadow],[-.65,.09,main],[-.67,-.48,pale]]:
@@ -437,7 +519,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     }
     for(let i=0;i<28;i++){
       const u=wrap(phase+rand()),a=rand()*tau;
-      const r=(160+rand()*46)*(1-.68*u),k=sin(PI*u);
+      const r=(160+rand()*46)*(1-.68*u)*mouth,k=sin(PI*u);
       c.save();c.translate(0,-108+u*u*160);c.rotate(-.08);
       crescent(r,.26*r,a+u*tau,1.2*k,4*k,i%3?light:white);
       c.restore();

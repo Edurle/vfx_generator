@@ -4,7 +4,7 @@
 const Elements=(()=>{
   const names={base:'原版',fire:'火焰',ice:'冰晶',volt:'雷电'};
   const colors={fire:'#ff6328',ice:'#58dcff',volt:'#ffc638'};
-  const label=p=>FX.names[p.type]+(p.element?' · '+names[p.element]:'');
+  const label=p=>FX.names[p.type]+(p.shieldAction?' · '+FX.shieldActions[p.shieldAction]:'')+(p.element?' · '+names[p.element]:'');
   function create(c,p,f,{random,noise,frames}){
     const {sin,cos,PI,abs}=Math,tau=2*PI,t=tau*f/frames;
     const fire=p.element==='fire',ice=p.element==='ice',volt=p.element==='volt';

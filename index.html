@@ -64,6 +64,10 @@
     <div class="params">
       <div class="field">轮廓<label id="slash-direction" hidden><input id="reverse" type="checkbox">反向挥斩</label><label id="cycle-mode" hidden title="开启后持续流动，关闭后起势并消散。此设置影响导出。"><input id="sustain" type="checkbox">无缝循环</label></div>
       <div id="shapes" class="choices"></div>
+      <div id="shield-controls" hidden>
+        <div class="field">护盾动作<button type="button" id="shield-legacy" title="沿用旧版护盾的完整动作">原版演示</button></div>
+        <div id="shield-actions" class="choices" role="group" aria-label="护盾动作"></div>
+      </div>
       <div class="field">元素风格<label id="element-color" title="切换元素时沿用当前颜色"><input id="keep-color" type="checkbox">保留主色</label></div>
       <div id="elements" class="choices" role="group" aria-label="元素风格"></div>
       <div class="field">主色调 <div class="grow"></div><output id="colorName"></output></div>

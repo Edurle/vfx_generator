@@ -35,6 +35,15 @@ const Output=(()=>{
     return new Blob([...local,...central,end],{type:'application/zip'});
   }
   async function render(p,frame,size,mode,progress){
+    if(mode==='shield-pack'){
+      const files=[];
+      for(const action of Object.keys(FX.shieldActions)){
+        const recipe={...p,shieldAction:action,sustain:action==='idle'};
+        const blob=await render(recipe,frame,size,'sheet',i=>progress(files.length*FX.frames+i));
+        files.push(['shield-'+action+'-5x4.png',new Uint8Array(await blob.arrayBuffer())]);
+      }
+      return zip(files);
+    }
     const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
     if(mode==='frame'){FX.draw(canvas,p,frame);return png(canvas)}
     const sheet=document.createElement('canvas'),files=[];

@@ -24,15 +24,24 @@ const FX = (() => {
   }
   const supportsLoop=type=>[4,5,7,8,10,11,13,14,15,17,18,19,21].includes(type);
   const loopsByDefault=type=>supportsLoop(type)&&![8,13,15,17,21].includes(type);
+  const shieldActions={spawn:'生成',idle:'常驻',hit:'受击',break:'碎裂'};
+  const holdsShield=p=>p.type===15&&['spawn','hit'].includes(p.shieldAction);
   function draw(canvas,p,frame){
     const c=canvas.getContext('2d'),size=canvas.width;
-    const sustain=supportsLoop(p.type)&&p.sustain===true;
+    const action=p.type===15&&p.shieldAction;
+    const sustain=action?action==='idle':supportsLoop(p.type)&&p.sustain===true;
+    // Use one canonical pose (including element clocks) on both sides
+    // of every join. The 20-frame idle itself has no repeated end frame.
+    if((frame===0&&(action==='hit'||action==='break'))||
+       (frame===frames-1&&holdsShield(p))){
+      return draw(canvas,{...p,shieldAction:'idle'},0);
+    }
     if(sustain)frame=((frame%frames)+frames)%frames;
     c.resetTransform();c.clearRect(0,0,size,size);
-    if(!sustain&&frame===frames-1)return;
+    if((!sustain&&frame===frames-1)||(action==='spawn'&&frame===0))return;
     c.save();c.scale(size/512,size/512);c.translate(256,256);
     const out=clamp((frame-peak)/(frames-1-peak));
-    c.globalAlpha=sustain?1:clamp((1-out)*3.3);
+    c.globalAlpha=sustain||holdsShield(p)?1:clamp((1-out)*3.3);
     const tools={random,noise,clamp,polar,frames,peak,sustain};
     if(p.element)tools.element=Elements.create(c,p,frame,tools);
     if(p.type===1)drawSlash(c,p,frame,tools);
@@ -57,5 +66,5 @@ const FX = (() => {
     edge.addColorStop(0,'white');edge.addColorStop(1,'transparent');
     c.save();c.globalCompositeOperation='destination-in';c.fillStyle=edge;c.fillRect(0,0,size,size);c.restore();
   }
-  return {draw,frames,peak,supportsLoop,loopsByDefault,initial,names,defaultColors,hasMaps:Object.keys(maps).length===4};
+  return {draw,frames,peak,shieldActions,holdsShield,supportsLoop,loopsByDefault,initial,names,defaultColors,hasMaps:Object.keys(maps).length===4};
 })();

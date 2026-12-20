@@ -88,6 +88,7 @@ input[type=range]::-moz-range-thumb{background:#ddd0ff;border:0;width:12px;heigh
 #reverse,#sustain,#keep-color{accent-color:var(--solid);cursor:pointer;margin:0;width:15px;height:15px}
 .field{color:#d5d6e3;font-size:13px;margin:4px 0 11px;justify-content:space-between}
 .choices,.colors{display:flex;gap:7px;margin-bottom:clamp(16px,2.6vh,30px)}
+#shield-legacy{height:23px;font-size:12px;padding:0 7px;border-radius:6px}
 #shapes.long-labels i{display:none}
 .choices button{flex:1;min-width:0;height:38px;font-size:13px;padding:0;gap:6px}
 .colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));justify-items:center;gap:9px 6px}

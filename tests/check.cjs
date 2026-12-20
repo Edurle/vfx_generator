@@ -23,7 +23,7 @@ console.log(dir);
     const d=c.getContext('2d');d.fillStyle='#0b0b14';d.fillRect(0,0,c.width,c.height);
     const art=document.createElement('canvas');art.width=art.height=512;
     FX.names.forEach((name,i)=>{
-      FX.draw(art,{...FX.initial,type:i,color:FX.defaultColors[i],angle:i===3?18:0,sustain:FX.loopsByDefault(i)},FX.peak);
+      FX.draw(art,{...FX.initial,type:i,color:FX.defaultColors[i],angle:i===3?18:0,sustain:FX.loopsByDefault(i),shieldAction:i===15?'idle':undefined},FX.peak);
       d.drawImage(art,i%6*350,Math.floor(i/6)*350,350,350);
     });
     return c.toDataURL();
@@ -179,6 +179,7 @@ console.log(dir);
   console.log('Slash sweep and reverse playback recipe checks passed');
   for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice'],[10,'flame-loop'],[11,'wind-loop'],[12,'missile'],[13,'teleport'],[14,'sigil-loop'],[15,'shield'],[16,'rock'],[17,'nature'],[18,'heal-loop'],[19,'shadow-loop'],[20,'gunfire'],[21,'trail']]){
     await page.locator('#library button').nth(type).click();
+    if(type===15)await require('./shield.cjs')(page,dir,download,exportAll);
     const loopable=[4,5,7,8,10,11,13,14,15,17,18,19,21].includes(type);
     assert.equal(await page.isVisible('#sustain'),loopable);
     await download('#save',id+'.json');

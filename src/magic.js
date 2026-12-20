@@ -365,18 +365,29 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
   }
   function shield(){
     const rand=stream(6),kind=p.shape;
-    const burst=kind===2;
-    const hit=sustain?(.5+.5*cos(t-PI/2))**6:smooth(f,2,5)*smooth(f,9,5);
-    const build=sustain?1:sqrt(open);
-    const scale=.3+.7*build;
+    const action=p.shieldAction,burst=kind===2;
+    const casting=action==='spawn',breaking=action==='break';
+    const contactFlash=smooth(f,0,4)*smooth(f,10,4);
+    const hit=action?(action==='hit'||breaking?contactFlash:0):
+      sustain?(.5+.5*cos(t-PI/2))**6:smooth(f,2,5)*smooth(f,9,5);
+    const build=casting?smooth(f,0,10):action||sustain?1:sqrt(open);
+    const scale=casting?.14+.86*build+.075*sin(PI*smooth(f,5,16)):
+      action?1-.035*hit:.3+.7*build;
     const contact=kind===0?[104,-64]:kind===1?[.91*31-8*hit,-19.1]:[14,-29];
     const [cx,cy]=contact;
     const pulse=wrap((f-3)/frames);
+    const wave=action==='hit'||breaking?smooth(f,2,17):0;
+    const energy=sin(PI*wave);
+    const crest=[[0,-196],[161,-115],[143,41],[99,127],[0,203],[-99,127],[-143,41],[-161,-115]];
     c.scale(scale,scale);
-    c.globalAlpha*=burst?build:build*fade;
+    c.globalAlpha*=action?sqrt(build):burst?build:build*fade;
     if(kind===0)bubble();
     else if(kind===1)honeycomb();
+    else if(action)emblem();
     else fracture();
+    if(breaking)shatter();
+    if(casting)assemble();
+    if(action==='idle'||casting)return;
     halo(cx,cy,114,light,1.36*hit);
     for(let i=0;i<10;i++){
       const a=i*tau/10+seed+rand()*.33;
@@ -411,7 +422,7 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
       // Occluded sections of a ripple disappear over the horizon.
       c.rotate(bearing);
       for(let j=0;j<3;j++){
-        const u=wrap(pulse+j/3);
+        const u=action?clamp(wave*1.32-j*.16):wrap(pulse+j/3);
         const a=u*2.32,r=R*sin(a),x=R*axis*cos(a);
         const fov=Math.acos(max(-1,min(1,-R*z*cos(a)/max(.001,r*axis))));
         const intensity=sin(PI*u)**.55*(j===0?1:.47);
@@ -435,13 +446,9 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
       }
     }
     function honeycomb(){
-      const vertices=(x,y,r)=>Array.from({length:6},(_,i)=>{
-        const a=i*PI/3-PI/2;
-        return [x+cos(a)*r,y+sin(a)*r];
-      });
       const radius=191+6*sin(t);
       c.save();c.transform(.91,-.1,0,1,-8*hit,0);
-      const edge=vertices(0,0,radius);
+      const edge=hexagon(0,0,radius);
       poly(edge,main,.09);c.save();c.clip();
       // Neighbouring cells light up in order of distance to the hit.
       for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
@@ -450,11 +457,13 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
         if(dist>266)continue;
         const rough=grain(72+x,27+y);
         const age=wrap(pulse-dist/300+.08*warp*rough);
-        const lightUp=(.5+.5*cos(tau*age))**9;
-        const k=sustain?1:smooth(f,-1+dist/61,2+dist/61);
+        const idle=.12+.16*cos(t+x*.019+y*.022);
+        const response=energy*max(0,1-Math.abs(wave*262-dist)/74);
+        const lightUp=action?clamp(idle+response+hit*clamp(1-dist/92)):(.5+.5*cos(tau*age))**9;
+        const k=casting?smooth(f,dist/41,6+dist/41):action||sustain?1:smooth(f,-1+dist/61,2+dist/61);
         const r=(29.2-er*rough*7)*k;
         const axis=lightUp*warp*.17;
-        const tile=vertices(x+(x-31)*axis,y+(y+16)*axis,r);
+        const tile=hexagon(x+(x-31)*axis,y+(y+16)*axis,r);
         const alpha=clamp(.36+lightUp*.55+.27*dist/210-er*rough*.5);
         poly(tile,main,alpha*(.22+.53*lightUp));
         paint(lightUp>.65?white:main,alpha,1.8+lightUp*2);
@@ -463,7 +472,7 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
       c.restore();
       line([...edge,edge[0]],9,mid);
       line([...edge,edge[0]],4,light);
-      const inner=vertices(0,0,radius-12);
+      const inner=hexagon(0,0,radius-12);
       line([...inner,inner[0]],1.5,main);
       for(let i=0;i<6;i++){
         const [x,y]=edge[i],[x2,y2]=edge[(i+1)%6];
@@ -477,36 +486,114 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
       }
       c.restore();
     }
+    function assemble(){
+      const v=smooth(f,0,17),k=sin(PI*v);
+      const r=184+33*(1-v);
+      for(let i=0;i<6;i++){
+        const a=seed+i*tau/6+v*1.24;
+        const at=(u,w)=>polar(a+.92*u,r+w);
+        sweep(at,11*k,main);sweep(at,5*k,white);
+        star(...at(.94,0),28*k,11*k);
+      }
+      for(let i=0;i<24;i++){
+        const a=i*2.4+seed,u=ramp(f,i%4,12+i%6);
+        const z=sin(u*PI),r=193*(1-u)+27;
+        star(...polar(a+.55*u,r),z*(6+9*sin(i)**2),z*6,i%3?light:white);
+      }
+      halo(0,0,196,main,k);
+    }
+    function emblem(){
+      const shell=crest.concat([crest[0]]);
+      poly(crest,main,.14+.14*hit);
+      c.save();c.clip();
+      poly([[0,-199],[0,205],[165,-114]],main,.15);
+      line(shell,24,mid);line(shell,14,main);line(shell,6,pale);
+      line(shell.map(([x,y])=>[x*.86,y*.86]),3,light);
+      for(const side of [-1,1]){
+        poly([[0,119],[114*side,-56],[42*side,-16],[0,-111]],light,.79);
+        poly([[0,83],[75*side,-23],[0,11]],main);
+      }
+      const sheen=wrap(f/frames+seed)*540-270;
+      poly([[sheen-130,-200],[sheen-24,-200],[sheen+130,200],[sheen+24,200]],pale,.18);
+      ring(cx,cy,264*wave,264*wave,6,light,energy);
+      star(0,-18,82+8*cos(t),40);c.restore();
+      for(let i=0;i<crest.length;i++){
+        const [x,y]=crest[i],a=atan2(y,x);
+        const r=clamp(1-er*grain(x,y));
+        star(x,y,(7+10*r)*(1+.4*sin(i+t)),5+flow(x,y)*5);
+        element?.emit(i,x,y,a,47);
+      }
+    }
+    // Cut the actual rendered shield into shared-edge pieces, preserving
+    // its reflections, hexagons and element attachments on the shards.
+    function shatter(){
+      if(f<=2)return;
+      const source=document.createElement('canvas'),size=c.canvas.width;
+      source.width=source.height=size;
+      source.getContext('2d').drawImage(c.canvas,0,0);
+      const inv=c.getTransform().inverse();
+      c.save();c.resetTransform();c.clearRect(0,0,size,size);c.restore();
+      const rng=stream(37);
+      const sites=Array.from({length:45},(_,i)=>{
+        const a=i*2.4+seed+.43*rng(),r=14+192*(i/45)**.75;
+        return [cx*(1-r/220)+cos(a)*r,cy*(1-r/220)+sin(a)*r];
+      });
+      const bounds=[[-320,-320],[320,-320],[320,320],[-320,320]];
+      const rim=kind===0?Array.from({length:64},(_,i)=>polar(i*tau/64,176)):
+        kind===1?hexagon(0,0,190).map(([u,v])=>[u*.91-8*hit,v-u*.1]):crest;
+      for(const [x,y] of sites){
+        const pts=cell(x,y,sites,bounds);
+        const dist=hypot(x-cx,y-cy),a=atan2(y-cy,x-cx);
+        const delay=dist*.014+er*grain(x,y)*1.7;
+        const crack=smooth(f,2+delay,4+delay),fly=ramp(f,5+delay,18+delay*.24);
+        const spread=fly*(74+146*rng())*(.66+er*.7);
+        const k=1-smooth(fly,.14,1);
+        if(k<=0)continue;
+        c.save();c.translate(x+spread*cos(a),y+spread*sin(a)+86*fly*fly);
+        c.rotate((rng()-.5)*fly*(3+warp*9));c.scale(k,k);c.translate(-x,-y);
+        path(pts);c.closePath();c.clip();
+        c.save();c.transform(inv.a,inv.b,inv.c,inv.d,inv.e,inv.f);
+        c.globalAlpha=1;c.drawImage(source,0,0);c.restore();
+        // The inner face ends just inside the physical rim.
+        path(rim);c.clip();
+        poly(pts,main,.16*crack);paint(light,crack,5);paint(white,crack,1.7);
+        c.restore();
+      }
+    }
+    function hexagon(x,y,r){
+      return Array.from({length:6},(_,i)=>{
+        const a=i*PI/3-PI/2;
+        return [x+cos(a)*r,y+sin(a)*r];
+      });
+    }
+    // Voronoi half-planes give adjacent pieces exactly the same crack.
+    function cell(x,y,sites,bounds){
+      let pts=bounds;
+      for(const [X,Y] of sites){
+        const dx=X-x,dy=Y-y;
+        if(!dx&&!dy)continue;
+        const side=([a,b])=>(a-(X+x)/2)*dx+(b-(Y+y)/2)*dy;
+        const next=[];
+        pts.forEach((A,i)=>{
+          const B=pts[(i+1)%pts.length],u=side(A),v=side(B);
+          if(u<=0)next.push(A);
+          if((u<=0)!==(v<=0))next.push([A[0]+(B[0]-A[0])*u/(u-v),A[1]+(B[1]-A[1])*u/(u-v)]);
+        });
+        pts=next;
+      }
+      return pts;
+    }
     function fracture(){
-      // Intersect the crest with each site's Voronoi half-planes. Both
-      // pieces of a crack therefore share the same edge before separation.
-      const crest=[[0,-196],[161,-115],[143,41],[99,127],[0,203],[-99,127],[-143,41],[-161,-115]];
       const sites=Array.from({length:32},(_,i)=>{
         const a=i*2.4+seed+rand()*.78,r=12+166*(i/32)**.78;
         return [cx+cos(a)*r,cy+sin(a)*r];
       });
-      function cell(x,y){
-        let pts=crest;
-        for(const [X,Y] of sites){
-          const dx=X-x,dy=Y-y;
-          if(!dx&&!dy)continue;
-          const side=([a,b])=>(a-(X+x)/2)*dx+(b-(Y+y)/2)*dy;
-          const next=[];
-          pts.forEach((A,i)=>{
-            const B=pts[(i+1)%pts.length],u=side(A),v=side(B);
-            if(u<=0)next.push(A);
-            if((u<=0)!==(v<=0))next.push([A[0]+(B[0]-A[0])*u/(u-v),A[1]+(B[1]-A[1])*u/(u-v)]);
-          });
-          pts=next;
-        }
-        return pts;
-      }
       const shell=crest.concat([crest[0]]);
       // Restore through frame zero. The second impact lands on a closed crest.
       const phase=(f+16)%frames;
       const clock=sustain?15*smooth(phase,0,8)*smooth(phase,20,9):f;
       for(let i=0;i<sites.length;i++){
-        const [x,y]=sites[i],pts=cell(x,y);
+        const [x,y]=sites[i],pts=cell(x,y,sites,crest);
         if(pts.length<3)continue;
         const a=atan2(y-cy,x-cx),dist=hypot(y-cy,x-cx);
         const rough=grain(x,y),delay=dist/55+er*rough*2;
