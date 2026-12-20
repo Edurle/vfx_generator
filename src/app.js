@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const icon=name=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+icons[name]+'</svg>';
 $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const palette=['紫电','冰蓝','烈焰','靛蓝','薄荷','蔷薇','琥珀','云灰','海蓝','霜青','焰红','风青','流金'];
+const palette=['紫电','冰蓝','烈焰','靛蓝','薄荷','蔷薇','琥珀','云灰','海蓝','霜青','焰红','风青','流金','幻紫','晨光','晶蓝'];
 const labels={force:'力度',warp:'扭曲',erosion:'破碎',glow:'辉光',angle:'方向'};
 const bounds={type:[0,FX.names.length-1],shape:[0,2],force:[0,100],warp:[0,100],erosion:[0,100],glow:[0,100],
   angle:[-180,180],texture:[0,1],seed:[1,999999]};
@@ -35,7 +35,7 @@ function toast(s){
   timer=setTimeout(()=>$('#toast').hidden=true,2400);
 }
 function preset(type){return {...FX.initial,type,color:FX.defaultColors[type],angle:type===3?18:0,
-  ...(FX.supportsLoop(type)?{sustain:type!==8}:{})}}
+  ...(FX.supportsLoop(type)?{sustain:FX.loopsByDefault(type)}:{})}}
 FX.names.forEach((name,i)=>{
   const btn=makeButton('#library',name,'<span>'+name+'</span><i>'+icon('Check')+'</i>');
   FX.draw(canvasIn(btn,210),preset(i),FX.peak);
@@ -46,7 +46,8 @@ const outlines=[
   ['裂爆','星轨','涟漪'],['短刃','弦月','回旋'],['交叉','贯穿','重击'],
   ['直击','分岔','雷阵'],['星轨','电浆','日冕'],['双旋','涡眼','龙卷'],
   ['冲天','爆燃','连爆'],['尘浪','升烟','轻缕'],['喷泉','飞溅','卷浪'],['冰封','地刺','霜花'],
-  ['燃烧','喷火','火柱'],['风刃','疾风','龙卷风'],['火球','穿刺弹','追踪弹']
+  ['燃烧','喷火','火柱'],['风刃','疾风','龙卷风'],['火球','穿刺弹','追踪弹'],
+  ['闪现','空间撕裂','传送门'],['符文阵','星芒阵','召唤阵'],['球形屏障','六边形盾','格挡破裂']
 ];
 shapes.forEach(([name,glyph],i)=>{
   const btn=makeButton('#shapes',name,'<i>'+icon(glyph)+'</i><span>'+name+'</span>');
@@ -136,6 +137,7 @@ function refresh(){
   $('#slash-direction').hidden=p.type!==1;
   $('#reverse').checked=!!p.reverse;
   $$('#elements button').forEach(btn=>pressed(btn,btn.dataset.element===(p.element||'base')));
+  $('#shapes').classList.toggle('long-labels',outlines[p.type].some(name=>name.length>3));
   $$('#shapes button').forEach((btn,i)=>{
     const text=outlines[p.type][i];
     btn.title=text;btn.setAttribute('aria-label',text);btn.querySelector('span').textContent=text;

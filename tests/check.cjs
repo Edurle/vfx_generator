@@ -19,12 +19,12 @@ console.log(dir);
   await shot('desktop');
   assert.deepEqual(errors,[]);
   const examples=await page.evaluate(()=>{
-    const c=document.createElement('canvas');c.width=1750;c.height=350*Math.ceil(FX.names.length/5);
+    const c=document.createElement('canvas');c.width=1400;c.height=350*Math.ceil(FX.names.length/4);
     const d=c.getContext('2d');d.fillStyle='#0b0b14';d.fillRect(0,0,c.width,c.height);
     const art=document.createElement('canvas');art.width=art.height=512;
     FX.names.forEach((name,i)=>{
-      FX.draw(art,{...FX.initial,type:i,color:FX.defaultColors[i],angle:i===3?18:0,sustain:FX.supportsLoop(i)&&i!==8},FX.peak);
-      d.drawImage(art,i%5*350,Math.floor(i/5)*350,350,350);
+      FX.draw(art,{...FX.initial,type:i,color:FX.defaultColors[i],angle:i===3?18:0,sustain:FX.loopsByDefault(i)},FX.peak);
+      d.drawImage(art,i%4*350,Math.floor(i/4)*350,350,350);
     });
     return c.toDataURL();
   });
@@ -65,8 +65,8 @@ console.log(dir);
   await page.click('#reset');
   await page.waitForTimeout(140);
   assert.equal(await snapshot()===initial,true);
-  assert.equal(await page.locator('#library button').count(),13);
-  for(let i=0;i<13;i++)await page.locator('#library button').nth(i).click();
+  assert.equal(await page.locator('#library button').count(),16);
+  for(let i=0;i<16;i++)await page.locator('#library button').nth(i).click();
   await page.locator('#library button').first().click();
   await page.click('#play');await page.waitForTimeout(135);await page.click('#play');
   await page.locator('#strip button').nth(2).click();
@@ -177,14 +177,14 @@ console.log(dir);
     assert.ok(track[2]>track[1] && track[3]>track[2] && track[5]>track[3],String(track));
   }
   console.log('Slash sweep and reverse playback recipe checks passed');
-  for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice'],[10,'flame-loop'],[11,'wind-loop'],[12,'missile']]){
+  for(const [type,id] of [[3,'lightning'],[4,'orb-loop'],[5,'vortex-loop'],[6,'explosion'],[7,'smoke-loop'],[8,'liquid'],[9,'ice'],[10,'flame-loop'],[11,'wind-loop'],[12,'missile'],[13,'teleport'],[14,'sigil-loop'],[15,'shield']]){
     await page.locator('#library button').nth(type).click();
-    const loopable=[4,5,7,8,10,11].includes(type);
+    const loopable=[4,5,7,8,10,11,13,14,15].includes(type);
     assert.equal(await page.isVisible('#sustain'),loopable);
     await download('#save',id+'.json');
     const file=path.join(dir,id+'.json');
     const data=JSON.parse(fs.readFileSync(file,'utf8'));
-    assert.equal(data.recipe.sustain,loopable?type!==8:undefined);
+    assert.equal(data.recipe.sustain,loopable?id.endsWith('-loop'):undefined);
     if(type>=6){
       await page.locator('#library button').first().click();
       await page.setInputFiles('#file',file);
@@ -224,7 +224,7 @@ console.log(dir);
       }
       return sum/a.length;
     }
-    for(const type of [3,4,5,6,7,8,9,10,11,12])for(const shape of [0,1,2]){
+    for(const type of [3,4,5,6,7,8,9,10,11,12,13,14,15])for(const shape of [0,1,2]){
       const recipe={...FX.initial,type,shape,color:FX.defaultColors[type],glow:0,sustain:FX.supportsLoop(type)};
       function render(i,override={}){
         FX.draw(c,{...recipe,...override},i);
@@ -232,6 +232,24 @@ console.log(dir);
       }
       const samples=Array.from({length:20},(_,i)=>render(i));
       if(render(19,{sustain:false}).some(x=>x))throw Error('one-shot ending');
+      if(type>=13){
+        // Single casts must enter and leave even on a looping preset.
+        const snapshots=[0,5,12,17].map(i=>{
+          const pixels=render(i,{sustain:false});
+          let total=0,core=0;
+          for(let j=0;j<pixels.length;j+=4){
+            const x=j/4%160-80,y=Math.floor(j/640)-80;
+            total+=pixels[j+3];
+            if(x*x+y*y<16*16)core+=pixels[j+3];
+          }
+          return {total,core};
+        });
+        const [start,peak,release,end]=snapshots;
+        if(start.total>peak.total*.3||end.total>peak.total*.15)
+          throw Error('Unfinished spell envelope '+[type,shape]);
+        if(type===15&&shape===2&&(release.core>peak.core*.2||release.total<peak.total*.3))
+          throw Error('Shield must break outward from the centre');
+      }
       if(type===12){
         // A projectile must travel across the frame. A growing sprite
         // with a stationary centre would also pass an area-only test.
@@ -297,7 +315,7 @@ console.log(dir);
   for(const row of motion){
     assert.ok(row.min>0&&row.ratio>.45&&row.ratio<1.65&&row.discontinuity<.06,JSON.stringify(row));
   }
-  console.log('Effect controls, recipes, frame order and eighteen loop seams passed');
+  console.log('Effect controls, recipes, frame order and '+motion.length+' loop seams passed');
   await page.waitForTimeout(200);
   await page.setViewportSize({width:1024,height:710});
   await shot('laptop');

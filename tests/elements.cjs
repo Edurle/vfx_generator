@@ -79,5 +79,5 @@ module.exports=async function checkElements(page,dir,download,exportAll){
   assert.equal(await read(),'volt');
   await page.setInputFiles('#file',path.join(dir,'test.json'));
   await page.waitForFunction(()=>document.querySelector('#elements [aria-pressed=true]').dataset.element==='base');
-  console.log('117 element silhouettes, 54 loop seams, colour lock, recipes, undo and variants passed');
+  console.log('144 element silhouettes, '+results.length+' loop seams, colour lock, recipes, undo and variants passed');
 };
