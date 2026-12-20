@@ -361,9 +361,277 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
       sweep(x,y,r*1.32,r,a,3.96,r*.86,j%3?tones[2]:main);
     }
   }
+  // A broad shadow under a rolling crown. The top and the fold exchange
+  // volume as the packet travels, instead of rotating a finished sprite.
+  function billow(x,y,rx,ry,angle,q,colors){
+    if(abs(rx)<.6||ry<.6)return;
+    const [shade,body,lit,rim]=colors;
+    const a=.17*sin(q),b=.13*cos(q*2),h=.22*cos(q);
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(rx,ry);
+    c.beginPath();c.moveTo(-.83,.5);
+    c.bezierCurveTo(-1.23,.27,-1.04,-.34,-.76,-.37);
+    c.bezierCurveTo(-.79,-.8,-.36+a,-1.1,-.11+a,-.91);
+    c.bezierCurveTo(.23+a,-1.24,.78,-.86,.7,-.53+b);
+    c.bezierCurveTo(1.15,-.52+b,1.16,.29,.87,.37);
+    c.bezierCurveTo(.92,.83,.35,1.02,.12,.81);
+    c.bezierCurveTo(-.16,1.14,-.83,.95,-.83,.5);
+    fill(shade);c.clip();
+    c.beginPath();c.moveTo(-1.2,-1.3);c.lineTo(1.2,-1.3);c.lineTo(1.2,.1);
+    c.bezierCurveTo(.79,.6,.43,.46,.36,.27);
+    c.bezierCurveTo(.54,.8,-.39,.85,-.45,.27+h);
+    c.quadraticCurveTo(-.29,.6+h,-.08,.32+h);
+    c.bezierCurveTo(-.46,-.03+h,-.75,.39,-.58,.63);
+    c.quadraticCurveTo(-1.21,.63,-1.2,.14);fill(body);
+    c.beginPath();c.moveTo(-.99,.12);
+    c.bezierCurveTo(-1.09,-.32,-.71,-.5,-.53,-.34);
+    c.quadraticCurveTo(-.72,-.5,-.82,-.36);
+    c.lineTo(-.68,-1.22);c.lineTo(1.05,-1.22);c.lineTo(1.05,.14);
+    c.bezierCurveTo(.76,-.22+b,.53,-.05+b,.58,.16+b);
+    c.bezierCurveTo(.3,-.14+b,.83,-.4+b,.59,-.61+b);
+    c.bezierCurveTo(.69,-.22+b,.24+a,.13+h,-.05+a,-.19+h);
+    c.quadraticCurveTo(.19+a,-.07+h,.25+a,-.36+h);
+    c.bezierCurveTo(.1+a,-.16+h,-.36,-.47,-.42,.08);
+    c.quadraticCurveTo(-.74,-.16,-.99,.12);fill(lit);
+    c.beginPath();c.moveTo(-.83,-.28);
+    c.bezierCurveTo(-.53,-.85,-.25+a,-.56,-.05+a,-.83);
+    c.quadraticCurveTo(.2+a,-1,.58,-.72);
+    c.lineTo(.52,-1.3);c.lineTo(-.92,-1.28);fill(rim);
+    c.restore();
+  }
+
+  // Sample a tapered ribbon on a moving centre line. Keep the brighter
+  // edge on the same side through turns and changes of width.
+  function curlLine(at,width,colors){
+    const left=[],right=[],middle=[];
+    for(let j=0;j<=48;j++){
+      const v=j/48,[x,y]=at(v),[X,Y]=at(v+.001);
+      const a=Math.atan2(Y-y,X-x),w=width(v)*sin(PI*v)**.7;
+      const dx=w*sin(a),dy=-w*cos(a);
+      left.push([x+dx,y+dy]);right.push([x-dx,y-dy]);middle.push([x+.21*dx,y+.21*dy]);
+    }
+    polygon(left.concat(right.reverse()),colors[0]);
+    polygon(left.concat(middle.reverse()),colors[1]);
+  }
+  function paintedSmoke(){
+    const tones=[tint(25,29,.56),tint(16,48,.74),main,tint(-9,95,.66)];
+    const dust=kind===0,thin=kind===2;
+    const tail=sustain?0:smooth(6,19),head=sustain?1:ease((f+.68)/10);
+    const size=sustain?1:smooth(-1,4)*(1-smooth(12,19));
+    const trail=u=>[(sin(8*u+seed-t)*(thin?52:27)+u*warp*40*cos(13*u-t))*sin(PI*u)+
+      field(98*u,27)*34,181-373*u];
+    if(!dust){
+      const at=v=>trail(tail+(head-tail)*(thin?v:.05+.69*v));
+      if(thin){
+        for(const s of [-1,1]){
+          const strand=v=>{
+            const [x,y]=at(v);
+            const d=sin(PI*v)*(32+28*cos(12*v-2*t+s));
+            return [x+d*s,y+sin(v*PI)*23*cos(v*6-t+s)];
+          };
+          curlLine(strand,v=>size*(5+3*cos(19*v-2*t+s)),[tones[1],tones[2]]);
+        }
+      }
+      const width=v=>size*(thin?17:34)*(1+.4*sin(12*v+seed-t))*(1-er*.56*grain(92*v,28));
+      curlLine(at,width,[tones[1],tones[2]]);
+    }
+    // In a loop, age slots change places at the seam. All appearance
+    // parameters must depend on material age, never the slot index.
+    for(const side of dust?[-1,1]:[1]){
+      const n=thin?3:5;
+      for(let i=n-1;i>=0;i--){
+        const u=sustain?(i+phase)/n:clamp((f+1-6*(1-i/(n-1)))/13);
+        const q=seed+7*u+t+side,roll=sin(PI*u);
+        const life=smooth(0,.21,u)*(1-smooth(.57,1,u));
+        const rough=grain(133*u+side*48,65+14*cos(q));
+        const k=life*(1-er*rough*.68*smooth(.37,.92,u));
+        if(k<.001)continue;
+        const [x,y]=dust?[side*194*(1-(1-u)**1.6),65-u*u*106+warp*19*sin(q)] : trail(u);
+        const dir=dust?side:sin(8*u+seed-t);
+        const radius=(dust?25+54*u:thin?36+39*u:28+106*u)*k;
+        const flip=dust?side:1;
+        const angle=dir*(dust?.49-u*.9:.36)+.22*sin(q);
+        if(!thin){
+          if(dust)billow(x*.83,68-10*u,side*radius*1.53,radius*.66,.04*side,q+1,tones);
+          billow(x,y,flip*radius*(dust?1.25:1.07),radius,angle,q,tones);
+          const a=q+1.3*sin(q),r=radius*(.48+.16*cos(q));
+          billow(x+cos(a)*radius*.84,y+sin(a)*radius*.87,-flip*r,r,.33*dir,q+2,tones);
+        }
+        // The free edge draws a hook and thins out as it peels away.
+        const hook=v=>{
+          const a=(thin?5.1:3.9)*v+.57*cos(q);
+          const d=radius*(1-.73*v);
+          const spread=radius-d*cos(a);
+          if(thin)return [x+spread*cos(q)-d*sin(a)*sin(q),y+spread*sin(q)+d*sin(a)*cos(q)-v*radius*.96];
+          return [x+dir*spread,y-d*sin(a)-v*radius*.58];
+        };
+        if(thin)curlLine(hook,v=>radius*.33*(1-v*.84),[tones[2],tones[3]]);
+        else if(u>.32)curlLine(hook,v=>radius*.13*smooth(.32,.8,u)*(1-v*.71),[tones[2],tones[3]]);
+        if(el)el.emit(30+side,x+radius*dir*.61,y-radius*.6,angle-1.5,radius*1.32);
+        if(!thin){
+          const r=radius*.34*er*roll;
+          billow(x+1.35*radius*cos(q),y-radius*1.38,r,r*.84,q,q,tones);
+        }
+      }
+    }
+    if(dust){
+      const span=sustain?209:213*ease((f+.5)/8);
+      for(const s of [-1,1]){
+        const edge=v=>[s*span*v,66+32*sin(PI*v)-32*v*v];
+        curlLine(edge,v=>size*(5+4*cos(v*5-t)),[tones[0],tones[2]]);
+      }
+    }
+  }
+  function paintedExplosion(){
+    const red=tint(cool*16,45),gold=tint(-cool*24,63),pale=tint(-cool*32,87);
+    const fire=[tint(cool*24,36),red,main,gold];
+    const ash=[ink,tint(cool*49,19,.23),tint(cool*38,33,.29),tint(cool*30,51,.33)];
+    const base=kind===0?132:0;
+    function burst(x,y,scale,delay,id){
+      const u=(f-delay)/(frames-1-delay);
+      if(u<0||u>=1)return;
+      const q=seed+id*3.6,rand=stream(90+id);
+      const expand=ease(u*2.93),heat=1-smooth(.21,.59,u);
+      const kick=sin(PI*ramp(0,.39,u))**.74,drift=u*u*(kind===0?64:129);
+      const r=15+119*expand;
+      c.save();c.translate(x,y);c.scale(scale,scale);
+      glow(0,0,r*1.92,main,heat*1.34);
+      // The initial rays move faster than the gas. Their roots are
+      // swallowed as the main volume catches up with the tips.
+      for(let i=0;i<10;i++){
+        const a=q+i*tau/10+.22*rand();
+        const len=(i%3?203:266)*(.82+.21*rand())*(.31+.69*kick);
+        const w=kick*(i%3?28:66);
+        c.save();c.rotate(a);
+        for(const [k,col] of [[1,red],[.94,gold],[.79,white]]){
+          c.save();c.scale(k,k);c.beginPath();c.moveTo(0,-w);
+          c.quadraticCurveTo(len*.4,-w*.21,len,-w*.23);
+          c.lineTo(len*.63,w*.075);c.lineTo(len*.74,w*.19);
+          c.quadraticCurveTo(len*.37,w*.12,0,w);fill(col);c.restore();
+        }
+        c.restore();
+      }
+      // Rolling outer pockets cool at slightly different times. Thin
+      // arcs of fire continue travelling under the soot.
+      for(let i=0;i<7;i++){
+        const a=q+i*tau/7+.24*rand()+.73*u+field(i*21,u*77)*.7;
+        const size=grain(43*i,96*u);
+        const speed=.54+.37*rand();
+        const life=(1-smooth(.43+.14*rand(),.99,u))*(1-er*.66*size*smooth(.4,.9,u));
+        const h=(.35+.33*rand())*r*life;
+        const d=r*(speed+.28*u);
+        const X=d*cos(a),Y=d*sin(a)-drift*(.69+.5*rand());
+        const spin=a+q+u*5;
+        const temp=1-smooth(.14+.16*rand(),.48+.1*rand(),u);
+        billow(X,Y,h*1.23,h,a+PI/2,spin,ash);
+        billow(X-h*.11*cos(a),Y-h*.11*sin(a),h*1.18*temp,h*temp,a+PI/2,spin,fire);
+        const radius=h*(.21+.29*er)*smooth(.24,.65,u);
+        billow(X+cos(spin)*(h+er*u*38),Y+sin(spin)*(h+er*u*38),radius,radius,spin,spin,ash);
+      }
+      const centre=r*(1-smooth(.41,.81,u));
+      billow(0,-drift,centre,centre*.89,q*.17,t,ash);
+      const R=r*heat;
+      if(R>1){
+        c.save();c.translate(0,-drift);c.rotate(q+.92*u);
+        billow(0,0,R*1.04,R,.17,q+t,[red,main,gold,pale]);
+        c.rotate(-u*.65);
+        const core=1-smooth(.08,.46,u)*.54;
+        // A curled white centre tears open into a pair of hooked tongues.
+        c.save();c.scale(R*core,R*core);
+        c.beginPath();c.moveTo(-.98,.03);
+        c.bezierCurveTo(-.92,-.96,.43,-1.05,.51,-.48);
+        c.quadraticCurveTo(.19,-.73,-.18,-.32);
+        c.bezierCurveTo(.63,-.76,1.19,.33,.46,.73);
+        c.quadraticCurveTo(.63,.47,.52,.28);
+        c.bezierCurveTo(.36,.91,-.68,.92,-.76,.25);
+        c.quadraticCurveTo(-.52,.48,-.34,.26);
+        c.quadraticCurveTo(-.78,.39,-.64,-.19);
+        c.quadraticCurveTo(-.81,-.17,-.98,.03);fill(white);
+        c.restore();
+        const arcs=kind===1?2:1;
+        for(let i=0;i<arcs;i++){
+          const start=(i?3.02:.14)+q*.18;
+          const sweep=(i?2.26:3.57)+u*(i+1.3);
+          const spiral=v=>{
+            const a=start+v*sweep;
+            const d=r*(.15+.26*i+(.97-.12*i)*v+.13*sin(5*v+i+q));
+            return [d*cos(a),d*sin(a)];
+          };
+          const w=R*(.33-.094*i)*(1+.21*cos(q+i*5+t));
+          curlLine(spiral,v=>w*(1-.31*v),[red,gold]);
+          curlLine(spiral,v=>w*(.58-.43*v),[gold,white]);
+        }
+        // Bright fissures ride the moving outer skin, leaving the
+        // middle to darken while the last hot pockets curl inwards.
+        for(let i=0;i<3;i++){
+          const a=i*2.1+.63*sin(q+7*i)+u*1.68;
+          const d=r*(1.04+.17*cos(q+i*5));
+          sweep(0,0,d,d,a,1.42,R*.11,gold);
+          sweep(0,0,d,d,a+.16,.93,R*.049,white);
+        }
+        c.restore();
+        glow(0,-drift,R*1.56,gold,.28);
+      }
+      if(el)el.rim(r*.93,9,r*(1-smooth(.39,.81,u))*.74,q);
+      if(u<.27){
+        const h=(1-smooth(.06,.27,u))*(.42+.58*expand);
+        c.save();c.rotate(q*.6);c.scale(h,h);
+        polygon([[-230,0],[-28,-27],[4,-177],[22,-22],[223,0],[30,21],[-6,189],[-23,35]],white);
+        c.restore();
+      }
+      c.restore();
+    }
+    if(kind===0){
+      const rise=ease(f/10),h=217*rise;
+      const k=ease(f/4)*(1-smooth(8,16)),width=162*ease(f/6);
+      for(const s of [-1,1]){
+        for(let i=0;i<4;i++){
+          const v=i/3,x=s*v*width,y=base-13*v-46*smooth(6,17)*v;
+          const r=k*(34+15*cos(4*v+seed+t+s));
+          billow(x,y,r*1.58*s,r,.32*s,t+v,ash);
+        }
+      }
+      const stem=v=>[16*warp*sin(8*v+seed+t),base-h*v];
+      for(let i=0;i<6;i++){
+        const v=i/6,[x,y]=stem(v);
+        const size=k*(35+10*sin(i*4+seed+t)+30*v);
+        billow(x+sin(i*3+seed)*17,y,size*1.18,size,.19*sin(i+t),t+i,ash);
+      }
+      curlLine(stem,v=>k*(1-smooth(5,12))*(39+24*cos(v*6)),[red,main]);
+      curlLine(stem,v=>k*(1-smooth(3,10))*(22+15*cos(v*6)),[gold,pale]);
+      burst(0,base-h,.45+.32*rise,0,1);
+      for(let j=0;j<2;j++){
+        const u=ramp(1+j*2,11+j*2),w=218*ease(u),y=base+8-108*j;
+        const thick=16*sin(PI*u);
+        sweep(0,y,w,31,0,PI,thick,main);
+        sweep(0,y,w,31,.21,2.71,thick*.54,pale);
+      }
+    }else if(kind===1)burst(0,13,1,0,0);
+    else{
+      burst(-85,0,.63,0,1);
+      burst(52,-73,.64,2,2);
+      burst(65,75,.58,4,3);
+      burst(-55,94,.41,6,4);
+    }
+    const rand=stream(31);
+    for(let i=0;i<46;i++){
+      const a=kind===0?-PI*rand():tau*rand();
+      const u=ramp(1+5*rand(),14+5*rand());
+      const d=(133+108*rand())*ease(1.84*u);
+      const x=cos(a)*d,y=base+sin(a)*d+u*u*139-47*u;
+      const k=sin(PI*u)**.67*(1-er*grain(i*23,63)*.64);
+      const w=(2+6*rand()**2)*k,L=(7+67*rand()**3)*(1-u)*k;
+      if(w<.42)continue;
+      c.save();c.translate(x,y);c.rotate(a+u*u*2);
+      polygon([[-L,0],[0,-w],[w*1.8,0],[0,w]],main);
+      disk(0,0,w*.67,gold);glow(0,0,w*5,main,.7);
+      c.restore();
+    }
+  }
   c.rotate(p.angle*PI/180);
   const scale=.77+.26*force;
   c.scale(scale,scale);
-  if(p.type===6)explosion();
+  if(p.ink&&p.type===7)paintedSmoke();
+  else if(p.ink)paintedExplosion();
+  else if(p.type===6)explosion();
   else smoke();
 }

@@ -14,7 +14,7 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       }
       return total;
     }
-    for(const type of [1,8,10])for(const shape of [0,1,2]){
+    for(const type of [1,6,7,8,10])for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],ink:true,glow:0};
       function render(f,props={}){
         FX.draw(c,{...p,...props},f);
@@ -23,6 +23,27 @@ module.exports=async function checkInk(page,dir,download,exportAll){
       const active=render(5);
       if(!difference(active,render(5,{ink:false})))throw Error('Ink unavailable '+[type,shape]);
       if(render(19).some(v=>v)||difference(active,render(5)))throw Error('Ink end or seek '+[type,shape]);
+      if(type===6||type===7){
+        const coverage=frame=>{
+          const data=render(frame);
+          let filled=0,lit=0;
+          for(let j=0;j<data.length;j+=4){
+            if(data[j+3]<128)continue;
+            filled++;
+            if(data[j]>232&&data[j+1]>185)lit++;
+          }
+          return {filled,lit};
+        };
+        const peak=coverage(5),late=coverage(13);
+        if(peak.filled<300||late.filled<50||coverage(18).filled>peak.filled*.24)
+          throw Error('Ink gas rise or dissipation '+[type,shape]);
+        if(type===6&&(peak.lit<200||late.lit>peak.lit*.12))
+          throw Error('Fire must cool before the smoke clears '+shape);
+        for(const option of [{seed:7},{warp:91},{erosion:3},{texture:0},{force:12}]){
+          if(!difference(active,render(5,option))&&!difference(render(10),render(10,option)))
+            throw Error('Inactive ink control '+[type,shape,Object.keys(option)[0]]);
+        }
+      }
       if(type===8&&shape===2){
         // In a single break the high crest clears before a smaller fan
         // rebounds on the right. Ignore the permanent ripples at the base.
@@ -42,7 +63,7 @@ module.exports=async function checkInk(page,dir,download,exportAll){
           throw Error('Hand-drawn wave failed to break, rebound or drain');
       }
       for(const element of [undefined,'ice','fire','volt']){
-        const style={element,sustain:type!==1,reverse:true,warp:87,force:92,angle:-27};
+        const style={element,sustain:FX.supportsLoop(type),reverse:true,warp:87,force:92,angle:-27};
         const start=render(0,style);
         if(!render(6,style).some(v=>v))throw Error('Missing ink style '+[type,shape,element]);
         if(!style.sustain)continue;
@@ -55,7 +76,7 @@ module.exports=async function checkInk(page,dir,download,exportAll){
   const preset=n=>page.locator('#library button').nth(n).click();
   await preset(0);
   assert.ok(!await page.isVisible('#ink-mode'));
-  for(const [type,id] of [[1,'slash-ink'],[8,'liquid-ink'],[10,'flame-ink-loop']]){
+  for(const [type,id] of [[1,'slash-ink'],[6,'explosion-ink'],[7,'smoke-ink-loop'],[8,'liquid-ink'],[10,'flame-ink-loop']]){
     await preset(type);
     assert.ok(!await page.isChecked('#ink-mode'));
     await page.check('#ink-mode');
@@ -76,5 +97,5 @@ module.exports=async function checkInk(page,dir,download,exportAll){
     await page.waitForFunction(()=>document.querySelector('#ink-mode').checked);
     await exportAll(id);
   }
-  console.log('Nine ink outlines, 24 loop joins, undo, variants, recipes and export passed');
+  console.log('Fifteen ink outlines, 36 loop joins, undo, variants, recipes and export passed');
 };
