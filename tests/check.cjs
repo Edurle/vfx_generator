@@ -232,6 +232,27 @@ console.log(dir);
       }
       const samples=Array.from({length:20},(_,i)=>render(i));
       if(render(19,{sustain:false}).some(x=>x))throw Error('one-shot ending');
+      if(type===6||type===7||type===10){
+        // Measure single casts without bloom. Track the centre of mass in
+        // the direction of travel, so shrinking in place fails the test.
+        const [start,peak,late,tail]=[0,5,13,17].map(i=>{
+          const pixels=render(i,{sustain:false});
+          let total=0,bright=0,position=0;
+          for(let j=0;j<pixels.length;j+=4){
+            const alpha=pixels[j+3],x=j/4%160,y=Math.floor(j/640);
+            total+=alpha;
+            if(pixels[j]>220&&pixels[j+1]>190)bright+=alpha;
+            position+=alpha*(type===10&&shape===1?x:-y);
+          }
+          return {total,bright,centre:position/total};
+        });
+        if(start.total>peak.total*.25||late.total<peak.total*.08||tail.total>peak.total*.2)
+          throw Error('Ignition or dispersal timing '+[type,shape]);
+        if(type===6&&(!peak.bright||late.bright>peak.bright*.18))
+          throw Error('Blast must cool before the ash disperses '+shape);
+        if((type===10||type===7&&shape!==0)&&!(late.centre>peak.centre+6))
+          throw Error('Smoke or fire stopped in place '+[type,shape]);
+      }
       if(type>=13){
         // Single casts must enter and leave even on a looping preset.
         const snapshots=[0,5,12,17].map(i=>{

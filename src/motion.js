@@ -64,125 +64,116 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
   }
   function fire(){
     const jet=kind===1,column=kind===2;
-    const rand=stream(12);
-    const hot=tint(33,60),gold=tint(43,73);
-    const origin=jet?-209:column?-159:-132;
-    const length=(jet?417:column?369:318)*(.87+.17*power);
-    // Work along the positive x axis. Upright flames are turned at the root.
+    const rand=stream(12),hot=tint(23,56),gold=tint(37,68);
+    const origin=jet?-221:column?-159:-135;
+    const length=(jet?402:column?368:318)*(.87+.17*power);
     const angle=jet?0:-PI/2;
     c.save();c.rotate(angle);
-    function position(u){
-      const a=u*10-2*t+seed;
-      const wave=(.49*sin(a)+.34*sin(1.5*a)+.24*cos(u*24-3*t))*(12+warp*44);
-      const x=origin+length*u;
-      return [x,wave*(jet?.47:column?.39:1.23)*u-(jet?30*u*u:0)+flow(76*u,45)*16];
-    }
-    const width=u=>jet?9+78*u**1.45:column?62-22*u+10*cos(8*u-t):117*(1-u**1.36);
+    const grid=celField(c),{bead,n,N,step,field,light:temp}=grid;
     const head=rise*(.945+.05*cos(t+seed));
-    const tail=end*.94;
-    const live=max(0,head-tail);
-    // Successive tongues peel off the body. A packet has zero width at
-    // birth and death, including when the loop wraps to the next cycle.
-    function tongue(i,side,u,reach,w,bend,layer){
-      const q=i*3.3+seed;
-      const [x,y]=position(u);
-      const foot=side*width(u)*(.37+.26*cos(q))*heat;
-      const line=curve(v=>{
-        const hook=smooth(v,.44,1);
-        const wave=sin(v*5.8+q-t)*v*(11+warp*29);
-        return [x+reach*(v-.135*hook*sin(v*3.6+q-t)),
-          y+foot+side*(bend*(sin(v*3.01)+.12*hook)+wave)];
-      },v=>{
-        const holes=er*grain(57*v+12*i,seed*9+14*sin(t-4*v));
-        return w*sin(PI*v)**.83*(1.27-.57*v+.15*sin(9*v+q-t)-holes*.58);
-      },32);
-      // Blend the tangent normals toward the stream axis to keep turns
-      // rounded when a tongue becomes wider than its bend radius.
-      for(const pt of line){
-        const h=hypot(pt[2],pt[3]);
-        pt[2]*=.38;pt[3]=.62*h+.38*pt[3];
-      }
-      band(line,-1.08,1.08,layer?main:deep);
-      band(line,-.91,.91,layer?hot:main);
-      band(line,-.52,.3,layer?gold:hot);
-      if(i%4===0)band(line,-.33,.1,pale);
+    const tail=end*.96,live=max(0,head-tail);
+    function centre(u){
+      const a=10*u-2*t+seed;
+      const wave=(.61*sin(a)+.4*sin(1.5*a)+.26*cos(u*24-3*t))*(16+warp*51);
+      return wave*(jet?.41:column?.39:1.32)*u-(jet?30*u*u:0)+flow(76*u,45)*16;
     }
-    const flames=[];
-    for(let i=0;i<(jet?16:column?14:10);i++){
-      const side=i%2?1:-1;
-      const age=wrap(tauFrame+i*.618+seed);
-      const k=sin(PI*age)**.79;
-      const u=tail+live*(.04+age*(jet?.92:column?.81:.73));
-      const w=(12+24*rand())*heat*k*(column?.7:1);
-      const reach=min(length*(1.05-u),93+rand()*86)*(jet?1:.88)*rise;
-      const bend=(41+rand()*53)*(jet?.14+.89*u:column?.4:.95-.63*u)*k*heat;
-      flames.push([i,side,u,reach,w,bend]);
-      if(i%3!==1)tongue(i,side,u,reach,w,bend,false);
-    }
+    const width=u=>jet?7+71*u**1.82:column?53-12*u+8*cos(8*u-t):90*(1-u**1.24);
     if(live>0){
-      const line=curve(v=>{
-        const u=tail+live*v;
-        return position(u);
-      },v=>{
-        const u=tail+live*v;
-        const shape=jet?sin(PI*v**4)**.38:column?sin(PI*v**1.36)**.47:sin(PI*v**.55)**.51;
+      for(let i=0;i<=80;i++){
+        const v=i/80,u=tail+live*v;
+        const shape=jet?sin(PI*v**4)**.26:column?sin(PI*v**1.33)**.4:sin(PI*v**.48)**.49;
         const flicker=1+.17*cos(22*u-3*t)+.14*sin(13*u-2*t+seed);
         const tear=er*grain(74*u,10*cos(t-u*7)+72);
-        return (width(u)*shape+5*(1-v))*heat*(flicker-.26*tear);
-      },86);
-      for(const pt of line){pt[3]=hypot(pt[2],pt[3]);pt[2]*=.33}
-      band(line,-1.13,1.13,deep);band(line,-1.03,1.03,main);
-      band(line,-.86,.52,hot);band(line,-.7,.28,gold);
-      band(line,-.27,.16,pale);
-      for(const row of flames)if(row[0]%3===1)tongue(...row,true);
-      // The jet rolls back along its hot leading edge as smaller wisps
-      // detach. Each arc is born and dies at zero thickness.
-      if(jet){
-        for(let j=0;j<5;j++){
-          const z=wrap(tauFrame+j/5),side=j%2?-1:1;
-          const [x,y]=position(tail+live*(.64+.3*z));
-          const curl=curve(v=>{
-            const a=-1.37+v*(3.6+sin(t+j)),r=(54-37*v)*heat;
-            return [x+r*cos(a),y+side*(45*heat+r*sin(a))];
-          },v=>sin(PI*v)**.88*heat*19*sin(PI*z));
-          band(curl,-1.13,1.13,main);band(curl,-.53,.82,hot);band(curl,-.4,.19,gold);
-        }
+        const w=(width(u)*shape+6*(1-v))*heat*(flicker-.29*tear);
+        bead(origin+length*u,centre(u),w,jet?1.07:.78);
       }
-      const core=curve(v=>{
-        const u=tail+v*live*.76,[x,y]=position(u);
-        return [x,y+sin(11*v-t*2)*width(u)*.26*heat];
-      },v=>(jet?12:33)*heat*sin(PI*v)**.78*(.74+.26*sin(9*v-2*t)));
-      band(core,-1,1,pale);band(core,-.54,.53,white);
-      if(column){
-        for(let i=0;i<3;i++){
-          const age=wrap(tauFrame+i/3),s=sin(PI*age);
-          const spiral=curve(v=>[origin+length*(tail+live*(.64*age+.38*v)),
-            heat*(97-38*age)*cos(v*4.7+seed+i*2)],v=>heat*s*14*sin(v*PI)**.67);
-          band(spiral,-1,1,main);band(spiral,-.68,.74,hot);band(spiral,.36,.71,white);
-        }
-        for(const side of [-1,1]){
-          const ring=curve(v=>[origin+heat*32*cos(PI*v),side*heat*132*sin(PI*v)],v=>heat*sin(PI*v)*8);
-          band(ring,-1,1,main);band(ring,-.66,.4,gold);
-        }
+    }
+    // The fuel shuts off at the root first. Flames already in flight
+    // retain their own position and velocity as the body breaks apart.
+    const holes=[],flares=[];
+    for(let i=0;i<16;i++){
+      const side=i%2?1:-1,q=seed+i*2.39;
+      const age=sustain?wrap(tauFrame+i*.618+seed):ramp(f+1,i*.52,11+i*.52);
+      const k=sin(PI*age)**.75*(sustain?1:rise);
+      const u=age*(jet?.94:column?.87:.79);
+      const x=origin+length*u,y=centre(u);
+      const reach=min(length*(1.15-u),90+rand()*99)*k;
+      const bend=(32+rand()*58)*(jet?.06+.77*u:column?.64:1.02-.82*u)*k;
+      const w=(22+29*rand())*k*(jet?.22+1.2*u:column?.7:1);
+      const foot=side*width(u)*(.43+.26*cos(q))*k;
+      const at=v=>{
+        const a=v*(2.62+.77*sin(q+t));
+        return [x+reach*(v-.063*sin(a*2)),y+foot+side*(bend*(sin(a)+.22*v)+
+          (warp*26+11)*sin(q+7*v-t)*v)-end*age*(jet?64:0)];
+      };
+      for(let j=0;j<32;j++){
+        const v=j/32;
+        const rough=er*grain(54*v+26*i,45+17*sin(t-4*v));
+        const size=w*(1.15-v)*sin(PI*v)**.49*(1-.57*rough);
+        bead(...at(v),size,1.27,.31*side);
       }
-      glow(...position(tail+live*.39),121*heat,main,.79);
-      glow(...position(tail+live*.74),88*heat,hot,.49);
+      const [X,Y]=at(.56);
+      if(i%3===1)holes.push([X,Y+side*bend*.19,er*w*(.64+1.43*end),2.21,-side*.26]);
+      flares.push([at,w,side]);
+      emit(i,jet?X:Y,jet?Y:-X,angle+side*.97,k*54);
+    }
+    for(const hole of holes)bead(...hole,true);
+    // Run heat along the moving centreline. A thinner layer of hot gas
+    // follows each outer tongue, including the rims of the torn openings.
+    for(let i=1;i<n;i++){
+      const u=clamp((i*step-256-origin)/length);
+      const spine=centre(u)+sin(13*u-2*t)*width(u)*heat*.33;
+      const core=1/(4+width(u)*(.48-.13*u));
+      for(let j=1,k=N+i;j<n;j++,k+=N){
+        const h=field[k];
+        if(h<.42)continue;
+        const v=j*step-256-spine;
+        const burn=max(0,1-Math.abs(v)*core)*(1.05-u*.71)*heat;
+        const wave=.079*sin(v*.067+u*19-3*t)+.05*cos(v*.061-27*u+4*t)-v*(jet?.004:.001);
+        temp[k]=min((h-.46)*5,(h-.5)*1.12+burn+wave);
+      }
+    }
+    grid.layers([deep,main,hot,gold,pale,white],[.21,.56,.83,1.16,1.32]);
+    for(const [at,w,side] of flares){
+      const tip=curve(v=>at(.66+.34*v),v=>w*.49*sin(PI*v)**.88*(1-v),20);
+      band(tip,-1,1,main);
+      band(tip,-.66*side,.34*side,gold);
+    }
+    if(jet&&live>0){
+      // The bright nozzle streak stretches into the flow, losing its
+      // connection to the source as soon as the stream shuts off.
+      const streak=curve(v=>{
+        const u=tail+live*v*.71;
+        return [origin-11*heat+length*u,centre(u)+5*sin(18*u-t)*v];
+      },v=>heat*(5+11*v)*sin(PI*v)**.67);
+      band(streak,-1.3,1.3,hot);band(streak,-.9,.66,white);
+    }
+    if(column){
+      for(let i=0;i<3;i++){
+        const age=wrap(tauFrame+i/3),s=sin(PI*age);
+        const spiral=curve(v=>[origin+length*(tail+live*(.64*age+.38*v)),
+          heat*(97-38*age)*cos(v*4.7+seed+i*2)],v=>heat*s*14*sin(v*PI)**.67);
+        band(spiral,-1,1,main);band(spiral,-.68,.74,hot);band(spiral,.36,.71,white);
+      }
+      for(const side of [-1,1]){
+        const ring=curve(v=>[origin+rise*32*cos(PI*v),side*rise*132*sin(PI*v)],v=>heat*heat*sin(PI*v)*8);
+        band(ring,-1,1,main);band(ring,-.66,.4,gold);
+      }
+    }
+    for(const v of [.39,.74]){
+      const u=tail+live*v;
+      glow(origin+length*u,centre(u),112*heat,main,.67);
     }
     for(let i=0;i<56;i++){
-      const u=tail+live*wrap(tauFrame+rand());
-      const [x,y]=position(u);
-      const side=i%2?1:-1;
-      const Y=y+side*(width(u)+rand()*72)*(jet?.29+.83*u:1)*rise;
-      const k=heat*sin(PI*u)**.68*clamp((235-hypot(x,Y))/34);
-      const h=k*(4+rand()**3*21);
-      spark(x,Y,.47*sin(u*8+seed+i),h,h*.26,i%3?hot:pale);
+      const offset=rand(),side=i%2?1:-1;
+      const u=sustain?wrap(tauFrame+offset):ramp(f+1,offset*9,11+offset*9);
+      const x=origin+length*u;
+      const y=centre(u)+side*(width(u)+rand()*72)*(jet?.29+.83*u:1)-end*u*(jet?75:0);
+      const k=rise*sin(PI*u)**.68*clamp((235-hypot(x,y))/34);
+      const h=k*(5+rand()**3*24);
+      spark(x,y,.47*sin(u*8+seed+i),h,h*.26,i%3?hot:pale);
     }
     c.restore();
-    for(let i=0;i<8;i++){
-      const u=tail+live*(.24+i*.093),side=i%2?1:-1;
-      const [x,y]=position(u),Y=y+side*width(u)*heat*1.14;
-      emit(i,jet?x:Y,jet?Y:-x,angle+side*.97,heat*(50+16*cos(t+i)));
-    }
   }
   function wind(){
     const rand=stream(36);
