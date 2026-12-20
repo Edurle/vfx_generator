@@ -15,6 +15,7 @@ const valid=recipe=>{
        !Object.hasOwn(FX.shieldActions,recipe.shieldAction)))||
      (recipe.sustain!==undefined&&typeof recipe.sustain!=='boolean')||
      (recipe.ink!==undefined&&(typeof recipe.ink!=='boolean'||!inkStyles[recipe.type]))||
+     (recipe.fantasy!==undefined&&(typeof recipe.fantasy!=='boolean'||!Fantasy.supports(recipe.type)))||
      (recipe.reverse!==undefined&&typeof recipe.reverse!=='boolean')||
      ![12,16,24,30,60].includes(recipe.fps))return false;
   return Object.entries(bounds).every(([k,[min,max]])=>Number.isInteger(recipe[k])&&recipe[k]>=min&&recipe[k]<=max);
@@ -147,11 +148,15 @@ function schedule(){
 function drawStrip(){thumbnails.forEach((c,i)=>FX.draw(c,p,thumbFrame(i)))}
 function draw(){
   FX.draw(view,p,frame);
+  scene.draw();
   $('#counter').textContent=String(frame+1).padStart(2,'0');
   scrub.value=frame;progress(scrub);
   thumbnails.forEach((c,i)=>pressed(c.parentElement,i===Math.floor(frame/2)));
 }
 function refresh(){
+  $('#art-style').hidden=!Fantasy.supports(p.type);
+  pressed($('#bright'),!p.fantasy);
+  pressed($('#fantasy'),!!p.fantasy);
   $('#ink-controls').hidden=!inkStyles[p.type];
   $('#ink-controls small').textContent=inkStyles[p.type]||'';
   $('#ink-mode').checked=!!p.ink;
@@ -197,6 +202,10 @@ function change(key,val){
 $('#seed').onchange=e=>change('seed',Math.max(1,Math.min(999999,Math.round(Number(e.target.value)||1))));
 $('#fps').onchange=e=>change('fps',Number(e.target.value));
 $('#sustain').onchange=e=>change('sustain',e.target.checked);
+$('#fantasy').onclick=()=>change('fantasy',true);
+$('#bright').onclick=()=>{
+  const next={...p};delete next.fantasy;apply(next);
+};
 $('#ink-mode').onchange=e=>{
   const next={...p};
   if(!playing&&!p.sustain&&frame===FX.frames-1)frame=FX.peak;
@@ -243,7 +252,11 @@ function startPlayback(restart){
   job=requestAnimationFrame(tick);
 }
 function toggle(){if(playing)stop();else startPlayback(true)}
-const openVariants=createVariantPicker({icon,outlines,progress,pressed});
+const scene=createScene({$,view,pressed,progress,toast,toggle,onTry(recipe){
+  stop();frame=FX.peak;
+  apply({...preset(recipe.type),fps:p.fps,...recipe,fantasy:true});
+}});
+const openVariants=createVariantPicker({icon,outlines,progress,pressed,compose:scene.compose});
 $('#compare').onclick=()=>{
   const resume=playing;
   stop();
@@ -264,7 +277,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
   if(e.code==='ArrowRight'||e.code==='ArrowLeft'){e.preventDefault();seek(frame+(e.code==='ArrowLeft'?-1:1))}
 });
-const base=()=>FX.names[p.type]+(p.shieldAction?'-'+FX.shieldActions[p.shieldAction]+'-'+outlines[p.type][p.shape]:'')+(p.element?'-'+Elements.names[p.element]:'')+'-'+p.seed+'-'+p.fps+'fps'+(p.ink?'-ink':'')+(p.sustain?'-loop':'');
+const base=()=>FX.names[p.type]+(p.shieldAction?'-'+FX.shieldActions[p.shieldAction]+'-'+outlines[p.type][p.shape]:'')+(p.element?'-'+Elements.names[p.element]:'')+'-'+p.seed+'-'+p.fps+'fps'+(p.ink?'-ink':'')+(p.fantasy?'-fantasy':'')+(p.sustain?'-loop':'');
 $('#save').onclick=()=>Output.download(new Blob([JSON.stringify({version:1,recipe:p},null,2)],{type:'application/json'}),base()+'.json');
 $('#load').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
@@ -276,6 +289,7 @@ $('#file').onchange=async e=>{
     stop();frame=FX.peak;
     const parsed=Object.fromEntries(Object.keys(FX.initial).map(k=>[k,recipe[k]]));
     if(recipe.ink)parsed.ink=true;
+    if(recipe.fantasy)parsed.fantasy=true;
     if(recipe.element)parsed.element=recipe.element;
     if(FX.supportsLoop(parsed.type))parsed.sustain=recipe.sustain??false;
     if(recipe.shieldAction){

@@ -1,6 +1,6 @@
 // All three effects trace moving curves. Each step samples the same
 // trajectory at a different age, so seeking never needs a previous frame.
-function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
+function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
   const {sin,cos,PI,min,max,hypot,atan2}=Math,tau=2*PI;
   const kind=p.shape,tauFrame=f/frames,t=tau*tauFrame;
   const warp=p.warp/100,er=p.erosion/100,power=p.force/100;
@@ -18,7 +18,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
   const high=max(r,g,b),d=high-min(r,g,b);
   const hue=!d?0:60*(high===r?(g-b)/d:high===g?2+(b-r)/d:4+(r-g)/d);
   const tint=(h,l)=>'hsl('+(hue+h*(hue>85&&hue<233?-1:1))+' '+min(100,d*224)+'% '+l+'%)';
-  const deep=tint(-25,40),main=p.color,light=tint(20,66),pale=tint(26,88),white='#fff';
+  const deep=paint?.dark??tint(-25,40),main=paint?.body??p.color,light=paint?.face??tint(20,66);
+  const pale=paint?.light??tint(26,88),white=paint?.ivory??'#fff';
   const tips=[];
   function emit(id,x,y,a,size){
     if(element&&size>1)tips.push([id,x,y,a,size]);
@@ -68,7 +69,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
     const jet=kind===1,column=kind===2,angle=jet?0:-PI/2;
     const origin=jet?-220:column?-161:-144,span=jet?402:column?366:323;
     const base=span*(.9+.13*power);
-    const rand=stream(12),scarlet=tint(-17,48),amber=tint(16,56),sun=tint(33,70);
+    const rand=stream(12),scarlet=paint?.dark??tint(-17,48),amber=paint?.face??tint(16,56),sun=paint?.light??tint(33,70);
     const tail=sustain?0:smooth(f,7,17),intact=rise*(1-tail);
     const width=(column?.68:1)*Math.sqrt(intact);
     const tongue=inkSample(artData.flame,tauFrame+seed);
@@ -154,7 +155,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
       shape(shell,main,.95,jet?0:4);
       shape(heart,amber,1.03,2);
       shape(heart,sun);
-      shape(core,'#fffdeb');
+      shape(core,paint?.ivory??'#fffdeb',paint ? .8 : 1);
       // The bright, narrow ridge separates the back of the flame
       // from the leading tongue without another concentric contour.
       const ridge=jet?[[149,-39],[221,-57,236,-104,283,-62],[236,-91,218,-44,149,-39]]:
@@ -202,7 +203,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
   function fire(){
     if(p.ink)return paintedFire();
     const jet=kind===1,column=kind===2;
-    const rand=stream(12),hot=tint(23,56),gold=tint(37,68);
+    const rand=stream(12),hot=paint?.face??tint(23,56),gold=paint?.light??tint(37,68);
     const origin=jet?-221:column?-159:-135;
     const length=(jet?402:column?368:318)*(.87+.17*power);
     const angle=jet?0:-PI/2;
@@ -317,7 +318,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
   // with a second, thinner strand lifting off as the air accelerates.
   function windStroke(id,at,width,side=1,back=false){
     const q=id*4.9+seed;
-    const line=curve(at,width,100);
+    const line=curve(at,paint ? u=>.69*width(u) : width,100);
     const face=[],slip=[];
     line.forEach(([x,y,nx,ny],j)=>{
       const u=j/100;
@@ -331,10 +332,11 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
     });
     c.save();
     if(back)c.globalAlpha*=.47;
+    if(paint)c.globalAlpha*=.8;
     band(face,-1.15,1,deep);
     band(face,-.8,1,main);
     band(face,-.29,.94,light);
-    band(face,.34,.97,white);
+    band(face,paint ? .68 : .34,.97,white);
     band(slip,-1,1,pale);
     c.restore();
   }
@@ -453,7 +455,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element}){
         c.scale(size,size*cos(turn));
         c.beginPath();c.moveTo(-1,0);c.quadraticCurveTo(-.26,-.84,1,-.17);
         c.quadraticCurveTo(.14,.72,-1,0);c.fillStyle=main;c.fill();
-        poly([[-1,0],[.1,-.34],[1,-.17]],light);c.restore();
+        poly([[-1,0],[.1,-.34],[1,-.17]],paint?.gold??light);c.restore();
       }
     }
   }

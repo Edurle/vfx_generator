@@ -73,8 +73,11 @@ console.log(dir);
   await page.waitForTimeout(150);
   assert.equal(await snapshot()===initial,true);
   async function download(selector,file){
-    const pending=page.waitForEvent('download',{timeout:60000});
-    await page.click(selector);await (await pending).saveAs(path.join(dir,file));
+    const [result]=await Promise.all([
+      page.waitForEvent('download',{timeout:60000}),
+      page.click(selector,{timeout:15000})
+    ]);
+    await result.saveAs(path.join(dir,file));
   }
   await download('#save','test.json');
   await page.click('#random');
@@ -381,6 +384,7 @@ console.log(dir);
   await page.reload();
   await require('./elements.cjs')(page,dir,download,exportAll);
   await require('./ink.cjs')(page,dir,download,exportAll);
+  await require('./scene.cjs')(page,dir,download,exportAll);
   assert.deepEqual(errors,[]);
   console.log('UI, export and playback checks passed');
  }finally{await browser.close()}

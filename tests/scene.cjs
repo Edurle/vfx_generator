@@ -1,0 +1,89 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+
+module.exports=async function checkScene(page,dir,download,exportAll){
+  await page.reload();
+  const read=name=>fs.readFileSync(path.join(dir,name));
+  const preview=()=>page.$eval('#preview',c=>c.toDataURL());
+  const png=await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=c.height=156;
+    for(const type of [1,10,11,14])for(const shape of [0,1,2]){
+      const p={...FX.initial,type,shape,color:FX.defaultColors[type],fantasy:true};
+      function render(f,extra={}){
+        FX.draw(c,{...p,...extra},f);return c.toDataURL();
+      }
+      const blank=render(19),image=render(5);
+      if(image===blank||image===render(5,{fantasy:false})||image!==render(5))
+        throw Error('Paint or seek failed '+[type,shape]);
+      for(const element of [undefined,'ice','volt','fire']){
+        const settings={element,ink:type!==14,sustain:type!==1};
+        if(render(5,settings)===blank||settings.sustain&&render(0,settings)!==render(20,settings))
+          throw Error('Paint or loop failed '+[type,shape,element]);
+      }
+    }
+    c.width=80;c.height=150;
+    const g=c.getContext('2d');g.fillStyle='#00ff12';g.fillRect(12,6,55,135);
+    return c.toDataURL().split(',')[1];
+  });
+  assert.ok(!await page.isVisible('#art-style'));
+  await page.locator('#library button').nth(1).click();
+  await page.check('#reverse');
+  await page.click('#fantasy');
+  await page.click('#undo');assert.equal(await page.getAttribute('#bright','aria-pressed'),'true');
+  await page.click('#redo');assert.equal(await page.getAttribute('#fantasy','aria-pressed'),'true');
+  await download('#save','before.json');
+  const original=await preview();
+  await page.click('#character-mode');
+  const ids=['sigil-loop','wind-loop','flame-loop','slash'];
+  if(fs.existsSync('src/local-lineup.png')){
+    await page.waitForSelector('#cast button:nth-child(4)');
+    for(let i=0;i<4;i++){
+      await page.locator('#cast button').nth(i).click();
+      await page.click('#try-look');
+      await download('#save','study.json');
+      assert.deepEqual(JSON.parse(read('study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+ids[i]+'.json')));
+    }
+    await page.setInputFiles('#file',path.join(dir,'before.json'));
+    await page.waitForFunction(()=>!document.querySelector('#ink-mode').checked);
+  }
+  await page.setInputFiles('#actor-file',{name:'ref.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.waitForSelector('#cast button[aria-label="导入"]');
+  await page.setInputFiles('#actor-file',{name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')});
+  await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('有效的 PNG'));
+  assert.equal(await page.getAttribute('#cast button[aria-label="导入"]','aria-pressed'),'true');
+  for(const width of [320,375,790,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.ok(await page.evaluate(()=>{
+      const tools=document.querySelector('#scene-tools');
+      return tools.scrollWidth<=tools.clientWidth&&document.querySelector('#scene-size').clientWidth>=60;
+    }),'Preview controls overflow at '+width);
+  }
+  await page.click('#move-actor');await page.fill('#scene-size','70');
+  await page.click('#move-fx');assert.equal(await page.inputValue('#scene-size'),'97');
+  await page.click('#move-actor');assert.equal(await page.inputValue('#scene-size'),'70');
+  const shot=()=>page.locator('#scene').screenshot();
+  const before=await shot();
+  const {x,y,width,height}=await page.locator('#scene').boundingBox();
+  await page.mouse.move(x+width/2,y+height/2);await page.mouse.down();
+  await page.mouse.move(x+width/2+55,y+height/2+22);await page.mouse.up();
+  assert.ok(!before.equals(await shot()));
+  await page.selectOption('#scene-order','front');await page.uncheck('#relight');
+  assert.equal(await preview(),original);
+  await download('#save','after.json');
+  assert.deepEqual(JSON.parse(read('after.json')),JSON.parse(read('before.json')));
+  await page.click('#compare');
+  assert.match(await page.textContent('#compare-effect'),/幻想手绘/);
+  await page.click('#compare-apply');
+  for(const id of ids){
+    const name='fantasy-'+id,file='examples/'+name+'.json';
+    await page.click('#reset');await page.setInputFiles('#file',file);
+    await page.waitForFunction(()=>document.querySelector('#fantasy').getAttribute('aria-pressed')==='true');
+    await exportAll(name);
+  }
+  await page.click('#character-mode');
+  await page.click('#export');await page.selectOption('#format','frame');
+  await download('#go','no-actor.png');
+  assert.ok(read('no-actor.png').equals(read('fantasy-slash/frame.png')));
+  console.log('Fantasy styles, reference PNG, layout, variants, recipes and isolated export passed');
+};

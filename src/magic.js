@@ -1,6 +1,6 @@
 // Coordinates are local to the spell. Continuous clocks drive flowing light,
 // while the one-shot envelopes independently control opening and release.
-function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
+function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:colors}){
   const {PI,sin,cos,min,max,sqrt,hypot,atan2}=Math,tau=2*PI;
   const t=tau*f/frames,warp=p.warp/100,er=p.erosion/100,power=p.force/100;
   const stream=i=>random(p.seed*32971+p.type*859+i*17203);
@@ -18,8 +18,9 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
   const hue=d?60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d):0;
   const tint=(offset,l)=>'hsl('+(hue+offset)+' '+min(100,d*225)+'% '+l+'%)';
   const shift=p.type===15?1:-1;
-  const main=p.color,ink=tint(shift*19,12),deep=tint(shift*30,36),mid=tint(shift*19,54);
-  const light=tint(-shift*23,72),pale=tint(-shift*29,89),white='#fff';
+  const main=colors?.body??p.color,ink=colors?.ink??tint(shift*19,12),deep=colors?.shadow??tint(shift*30,36);
+  const mid=colors?.dark??tint(shift*19,54);
+  const light=colors?.face??tint(-shift*23,72),pale=colors?.light??tint(-shift*29,89),white=colors?.ivory??'#fff';
   c.rotate(p.angle*PI/180);
   const size=.8+.26*power;
   c.scale(size,size);
@@ -255,7 +256,7 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
       const pts=[[0,-length],[width,-base],[0,-base*.62],[-width,-base]];
       poly(pts,main,.92);
       poly([pts[0],pts[1],pts[2]],mid,.93);
-      poly([pts[0],[0,-base*.84],[-width*.68,-base]],pale);
+      poly([pts[0],[0,-base*.84],[-width*.68,-base]],colors?.gold??pale);
       diamond(0,-base,width*.62,width,ink);
       diamond(0,-base,width*.28,width*.67,white);
       c.restore();
@@ -268,12 +269,16 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
     c.beginPath();c.arc(0,0,179,0,tau);paint(ink,.17*open);
     dial(190,12,seed*.1,4);
     dial(145,8,-t/8,6);
-    ring(0,0,181,181,1.6,pale,open);
+    ring(0,0,181,181,1.6,colors?.gold??pale,open);
     ring(0,0,155,155,1.6,main,open);
     for(let i=0;i<48;i++){
       const a=i*tau/48+.08*sin(t)+seed*.18;
       c.save();c.rotate(a);
-      if(i%6===0)diamond(0,-168,6,12,main);
+      if(i%6===0&&colors){
+        // Eight-point brass clasps echo the embroidered stars on the hat.
+        star(0,-168,13,9,colors.gold);
+        c.translate(0,-168);c.rotate(PI/4);star(0,0,9,7,colors.ivory);
+      }else if(i%6===0)diamond(0,-168,6,12,main);
       else{c.translate(0,-168);rune(i)}
       c.restore();
     }
@@ -347,7 +352,7 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element}){
       }
       const cy=y-height*.62;
       halo(0,cy,93,main,strength);
-      diamond(0,cy,37*strength,76*strength,main);
+      diamond(0,cy,37*strength,76*strength,colors?.gold??main);
       diamond(0,cy,32*strength,68*strength,ink);
       diamond(0,cy,19*strength,46*strength,light);
       star(0,cy,54*strength,68*strength);

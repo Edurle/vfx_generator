@@ -27,6 +27,9 @@
       <div class="stage-top">
         <strong id="title"></strong>
         <div class="grow"></div>
+        <button id="character-mode" aria-label="角色预览" aria-pressed="false" aria-controls="scene-tools" title="角色预览">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>角色预览</span>
+        </button>
         <div class="bg-buttons">
           <button data-bg="grid" title="点阵背景" aria-label="点阵背景"><i data-icon="Grid2X2"></i></button>
           <button data-bg="dark" title="纯色暗底" aria-label="纯色暗底"><i data-icon="Moon"></i></button>
@@ -36,6 +39,7 @@
         <button id="fullscreen" aria-label="放大预览" title="放大预览"><i data-icon="Maximize"></i></button>
       </div>
       <canvas id="preview" width="768" height="768" aria-label="特效预览，点击播放或暂停"></canvas>
+      <canvas id="scene" hidden tabindex="0" aria-label="角色同屏预览，拖动选中的层，点击播放或暂停"></canvas>
       <div class="stage-bottom">
         <button id="undo" title="撤销" aria-label="撤销"><i data-icon="Undo2"></i></button>
         <button id="redo" title="重做" aria-label="重做"><i data-icon="Redo2"></i></button>
@@ -43,6 +47,24 @@
         <label class="seed">种子 <input type="number" id="seed" min="1" max="999999" aria-label="随机种子"></label>
         <button id="random"><i data-icon="Dices"></i>换个变体</button>
         <button id="compare" aria-haspopup="dialog"><i data-icon="Grid2X2"></i>对比变体</button>
+      </div>
+    </div>
+    <div id="scene-tools" hidden>
+      <div class="cast-row">
+        <div id="cast"></div>
+        <button id="import-actor">导入 PNG</button>
+        <input type="file" id="actor-file" accept="image/png" hidden>
+        <button id="try-look" hidden><i data-icon="Sparkles"></i><span></span></button>
+        <small>拖动选中层 · 角色仅供预览</small>
+      </div>
+      <div class="layer-row">
+        <div class="layer-choice" role="group" aria-label="移动和缩放">
+          <button id="move-actor">角色</button><button id="move-fx">特效</button>
+        </div>
+        <label class="scene-zoom"><input type="range" min="10" max="200" id="scene-size" aria-label="所选层缩放"><output id="scene-value"></output></label>
+        <select id="scene-order" aria-label="前后关系"><option value="front">特效在前</option><option value="back">特效在后</option></select>
+        <label class="light-check" title="模拟特效照亮角色，仅供预览"><input type="checkbox" id="relight" checked>受光</label>
+        <button id="scene-reset" title="重置预览布局" aria-label="重置预览布局"><i data-icon="RotateCcw"></i></button>
       </div>
     </div>
     <div class="timeline">
@@ -64,6 +86,10 @@
     <div class="params">
       <div class="field">轮廓<label id="slash-direction" hidden><input id="reverse" type="checkbox">反向挥斩</label><label id="cycle-mode" hidden title="开启后持续流动，关闭后起势并消散。此设置影响导出。"><input id="sustain" type="checkbox">无缝循环</label></div>
       <div id="shapes" class="choices"></div>
+      <div id="art-style" hidden>
+        <div class="field">画风</div>
+        <div class="choices"><button id="bright">动漫高亮</button><button id="fantasy">幻想手绘</button></div>
+      </div>
       <div id="ink-controls" hidden>
         <label class="field" for="ink-mode"><span>手绘实验<small></small></span><input id="ink-mode" type="checkbox"></label>
       </div>
@@ -139,9 +165,11 @@
 <script src="src/brush.js"></script>
 <script src="src/earth.js"></script>
 <script src="src/streaks.js"></script>
+<script src="src/fantasy.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/export.js"></script>
 <script src="src/variants.js"></script>
+<script src="src/scene.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

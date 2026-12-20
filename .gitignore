@@ -58,3 +58,9 @@ coverage/
 
 # 本地 VFX 纹理采样缓存
 src/local-textures.js
+
+# 本机角色预览图，仅在编辑器中使用
+src/local-lineup.png
+
+# 本机角色同屏效果对照
+/local-previews/

@@ -43,6 +43,10 @@ const FX = (() => {
     const out=clamp((frame-peak)/(frames-1-peak));
     c.globalAlpha=sustain||holdsShield(p)?1:clamp((1-out)*3.3);
     const tools={random,noise,clamp,polar,frames,peak,sustain};
+    if(p.fantasy&&Fantasy.supports(p.type)){
+      tools.paint=Fantasy.palette(p.color,p.type);
+      p={...p,glow:p.glow*.46};
+    }
     if(p.element)tools.element=Elements.create(c,p,frame,tools);
     if(p.type===1)drawSlash(c,p,frame,tools);
     else if(p.type===0||p.type===2)drawImpact(c,p,frame,tools);
@@ -61,6 +65,7 @@ const FX = (() => {
       c.save();c.globalAlpha=bloom*p.glow/100;c.globalCompositeOperation='lighter';
       c.filter='blur('+Math.max(.6,size*.018)+'px)';c.drawImage(canvas,0,0);c.restore();
     }
+    if(tools.paint)Fantasy.finish(c,size);
     // Leave a transparent safety margin when rotating long strokes.
     const edge=c.createRadialGradient(size/2,size/2,size*.457,size/2,size/2,size*.497);
     edge.addColorStop(0,'white');edge.addColorStop(1,'transparent');

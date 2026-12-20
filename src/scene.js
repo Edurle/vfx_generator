@@ -1,0 +1,142 @@
+// The reference image and all placement/lighting settings are session-only.
+// Never draw a reference into the FX surface, thumbnail strip, or export.
+function createScene({$,view,pressed,progress,toast,toggle,onTry}){
+  const mode=$('#character-mode'),canvas=$('#scene'),tools=$('#scene-tools');
+  const order=$('#scene-order'),size=$('#scene-size'),light=$('#relight');
+  const file=$('#actor-file'),suggest=$('#try-look'),cast=$('#cast');
+  const examples=[
+    {name:'魔女',crop:[74,175,570,1194],face:[364,363],
+     recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back']},
+    {name:'游侠',crop:[716,136,458,1241],face:[939,301],
+     recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front']},
+    {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],
+     recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front']},
+    {name:'战士',crop:[1848,113,643,1257],face:[2114,251],
+     recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front']}
+  ];
+  const actor={},fx={},glow=document.createElement('canvas');
+  glow.width=glow.height=144;
+  let selected=fx,hero,custom,requested=false,drag;
+  function select(layer){
+    selected=layer;
+    pressed($('#move-actor'),layer===actor);pressed($('#move-fx'),layer===fx);
+    size.value=layer.size;progress(size);
+    $('#scene-value').textContent=size.value+'%';
+    canvas.title='拖动'+(layer===actor?'角色':'特效')+' · 点击播放或暂停';
+  }
+  function place(layout=[0,0,88,0,0,97,'back']){
+    [actor.x,actor.y,actor.size,fx.x,fx.y,fx.size,order.value]=layout;
+    select(fx);
+  }
+  function compose(c,source,left,w,h){
+    if(canvas.hidden||!hero)return false;
+    const u=Math.min(w,h),s=fx.size*u/100,x=w/2+fx.x*u-s/2,y=h/2+fx.y*u-s/2;
+    const [, ,cw,ch]=hero.crop,ratio=actor.size*u/(100*Math.max(cw,ch));
+    const aw=cw*ratio,ah=ch*ratio;
+    c.save();c.translate(left,0);c.beginPath();c.rect(0,0,w,h);c.clip();
+    c.imageSmoothingQuality='high';
+    c.drawImage(hero.image,...hero.crop,(w-aw)/2+actor.x*u,(h-ah)/2+actor.y*u,aw,ah);
+    if(light.checked){
+      // A small blurred copy tints only opaque character pixels.
+      const g=glow.getContext('2d');
+      g.clearRect(0,0,144,144);g.filter='blur(6px)';g.drawImage(source,12,12,120,120);
+      c.save();c.globalCompositeOperation='source-atop';c.globalAlpha=.24;
+      c.drawImage(glow,x-.1*s,y-.1*s,s*1.2,s*1.2);c.restore();
+    }
+    if(order.value==='back')c.globalCompositeOperation='destination-over';
+    c.drawImage(source,x,y,s,s);c.restore();
+    return true;
+  }
+  function draw(){
+    if(canvas.hidden)return;
+    const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+    c.clearRect(0,0,w,h);
+    if(!compose(c,view,0,w,h)){
+      const d=Math.min(w,h);c.drawImage(view,(w-d)/2,(h-d)/2,d,d);
+    }
+  }
+  function resize(){
+    if(canvas.hidden)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);
+    draw();
+  }
+  new ResizeObserver(resize).observe(canvas);
+  function choose(person){
+    hero=person;
+    for(const button of cast.children)pressed(button,button===person.button);
+    suggest.hidden=!person.recipe;
+    if(person.recipe)$('#try-look span').textContent='试搭'+FX.names[person.recipe.type];
+    draw();
+  }
+  function portrait(person){
+    const button=person.button=document.createElement('button');
+    button.title=person.name;button.setAttribute('aria-label',person.name);
+    const thumb=document.createElement('canvas'),label=document.createElement('span');
+    thumb.width=thumb.height=64;label.textContent=person.name;
+    const [x,y]=person.face||[0,0];
+    thumb.getContext('2d').drawImage(person.image,...(person.face?[x-128,y-128,256,256]:person.crop),0,0,64,64);
+    button.append(thumb,label);button.onclick=()=>choose(person);cast.append(button);
+  }
+  function loadLocal(){
+    requested=true;
+    const image=new Image();
+    image.onload=()=>{
+      if(image.naturalWidth!==2560||image.naturalHeight!==1440)return image.onerror();
+      for(const person of examples){person.image=image;portrait(person)}
+      if(!hero)choose(examples[0]);
+    };
+    image.onerror=()=>{if(!hero&&!canvas.hidden)toast('请导入一张透明 PNG 立绘')};
+    image.src='src/local-lineup.png';
+  }
+  mode.onclick=()=>{
+    const active=canvas.hidden;
+    pressed(mode,active);view.hidden=active;tools.hidden=canvas.hidden=!active;
+    if(active&&!requested)loadLocal();
+    resize();
+  };
+  suggest.onclick=()=>{place(hero.layout);onTry(hero.recipe)};
+  $('#import-actor').onclick=()=>file.click();
+  file.onchange=async()=>{
+    const png=file.files[0];if(!png)return;
+    file.value='';
+    const image=new Image(),url=URL.createObjectURL(png);
+    $('#import-actor').disabled=true;
+    try{
+      const header=new DataView(await png.slice(0,24).arrayBuffer());
+      if(header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a||
+         header.getUint32(16)*header.getUint32(20)>32e6)throw Error();
+      image.src=url;await image.decode();
+      custom?.button.remove();
+      custom={name:'导入',image,crop:[0,0,image.naturalWidth,image.naturalHeight]};
+      portrait(custom);place();choose(custom);
+    }catch{toast('请选择有效的 PNG 立绘，最多 3200 万像素')}
+    finally{URL.revokeObjectURL(url);$('#import-actor').disabled=false}
+  };
+  $('#move-actor').onclick=()=>select(actor);
+  $('#move-fx').onclick=()=>select(fx);
+  size.oninput=()=>{selected.size=size.valueAsNumber;select(selected);draw()};
+  order.onchange=light.onchange=draw;
+  $('#scene-reset').onclick=()=>{place();draw()};
+  const clamp=n=>Math.max(-.5,Math.min(.5,n));
+  canvas.onpointerdown=e=>{
+    if(!hero||!e.isPrimary||e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:{...selected}};
+  };
+  canvas.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y,u=Math.min(canvas.clientWidth,canvas.clientHeight);
+    if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+    drag.moved=true;
+    selected.x=clamp(drag.start.x+dx/u);selected.y=clamp(drag.start.y+dy/u);
+    draw();
+  };
+  canvas.onpointerup=e=>{
+    if(e.isPrimary&&e.button===0&&!drag?.moved)toggle();
+    drag=null;
+  };
+  canvas.onlostpointercapture=()=>drag=null;
+  place();
+  return {draw,compose};
+}

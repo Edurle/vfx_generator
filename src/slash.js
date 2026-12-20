@@ -1,6 +1,6 @@
 // The blade sweeps a stationary circle. u is the fraction of the entire
 // path traversed, v is depth in pixels measured inwards from its cutting edge.
-function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
+function drawSlash(ctx, p, frame, {random, noise, clamp, element:el,paint:colors}) {
   const {sin,cos,PI,pow}=Math;
   const rng=random(23173*p.seed+13);
   const chipRng=random(p.seed*653+218);
@@ -12,7 +12,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
   const start=[-1.65,-2.35,-2.83][p.shape]+(rng()-.5)*.25;
   const sweep=[3.56,5.26,6.15][p.shape];
   const radius=188+power*24;
-  const width=([82,140,117][p.shape])*(.7+.42*power)*(.89+.18*rng());
+  const width=(colors ? .58 : 1)*([82,140,117][p.shape])*(.7+.42*power)*(.89+.18*rng());
   // The sweep accelerates for three drawings, then settles. The trailing
   // edge has its own timing; the arc never spins after the stroke lands.
   const end=[.126,.272,.462,.731,.928,.992,1][frame]??1;
@@ -36,18 +36,20 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
   const hi=Math.max(r,g,b),d=hi-Math.min(r,g,b);
   const hue=d===0?0:60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d);
   const H=(offset,l)=>'hsl('+(hue+(hue<72&&hue>-65?-offset*.58:offset))+', '+Math.min(100,d*200)+'%, '+l+'%)';
-  const ink=H(48,12),night=H(43,25),blue=H(31,51),cyan=H(-8,66),ice=H(-12,88);
+  const ink=colors?.ink??H(48,12),night=colors?.shadow??H(43,25),blue=colors?.dark??H(31,51);
+  const cyan=colors?.face??H(-8,66),ice=colors?.light??H(-12,88),glint=colors?.ivory??'#fff';
   function gradient(stops){
     const g=ctx.createLinearGradient(0,-radius,0,radius);
     stops.forEach(([t,c])=>g.addColorStop(t,c));return g;
   }
   const lit=frame<9;
-  const shade=gradient([[0,night],[.32,blue],[.76,p.color],[1,cyan]]);
-  const bright=gradient([[0,blue],[.25,p.color],[.6,cyan],[1,ice]]);
-  const steel=gradient([[0,ink],[.39,night],[.8,blue],[1,p.color]]);
-  const face=el?gradient([[0,el.edge],[.28,p.color],[.72,el.hot],[1,el.pale]]):bright;
+  const body=colors?.body??p.color;
+  const shade=gradient([[0,night],[.32,blue],[.76,body],[1,cyan]]);
+  const bright=gradient([[0,blue],[.25,body],[.6,cyan],[1,ice]]);
+  const steel=gradient([[0,ink],[.39,night],[.8,blue],[1,body]]);
+  const face=el?gradient([[0,el.edge],[.28,body],[.72,el.hot],[1,el.pale]]):bright;
   const paint=frame<2?steel:lit?face:frame<12?shade:steel;
-  const rim=frame===0?blue:frame<8?'#fff':frame<11?gradient([[0,blue],[.66,ice],[1,'#fff']]):frame<14?shade:night;
+  const rim=frame===0?blue:frame<8?glint:frame<11?gradient([[0,blue],[.66,ice],[1,glint]]):frame<14?shade:night;
 
   // Vary only the inner edge. The same point on the blade keeps its own
   // texture coordinates and birth time as the leading tip passes it.
@@ -134,7 +136,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
     }
     facet(1,release>.61?ink:night);
     facet(.77,release>.81?night:blue);
-    if(release<.87)facet(.52,release>.45?p.color:cyan);
+    if(release<.87)facet(.52,release>.45?body:cyan);
     ctx.restore();
   }
   function fragments(){
@@ -172,7 +174,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
     // Preserve the cutting edge. Long tapered folds lie inside the
     // advancing front, then come apart with the rest of the blade.
     const facets=[[.08,.41,.95,.49],[.19,.47,.93,.64],[.34,.72,.88,.53],[.59,.94,.95,.61]];
-    const back=gradient([[0,night],[.4,blue],[1,p.color]]);
+    const back=gradient([[0,night],[.4,blue],[1,body]]);
     for(const [i,[start,finish,lo,hi]] of facets.entries()){
       const a=Math.max(start,tail),b=Math.min(end,finish);
       const depth=u=>profile(u)*lerp(lo,hi,(u-start)/(finish-start));
@@ -182,7 +184,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
     }
   }
   const whiteStart=base+(front-base)*[.49,.18,.12,.13,.11,.16,.18,.2,.22,.27,.31,.44,.51,.68][Math.min(13,frame)];
-  const flash=[.34,.25,.38,.52,.59,.37,.32,.29,.24,.19,.15,.12,.085,.03,0][frame]||0;
+  const flash=(colors ? .46 : 1)*([.34,.25,.38,.52,.59,.37,.32,.29,.24,.19,.15,.12,.085,.03,0][frame]||0);
   if(flash){
     band(whiteStart,front,()=>0,(u,t)=>profile(u)*flash*
       (1-(1-clamp(t*3.6))**2)*(1+.15*sin(9*u)-.14*cos(17*u)),rim);
@@ -254,7 +256,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
       const reach=Math.min(a,.128+.09*pull);
       const length=-(reach*k);
       const h=(41+38*pull)*k*(1-decay);
-      for(const [scale,col] of [[1,el.edge],[.87,p.color],[.67,el.hot],[.41,el.pale]]){
+      for(const [scale,col] of [[1,el.edge],[.87,body],[.67,el.hot],[.41,el.pale]]){
         mark(a,length*scale,u=>profile(u)*.46,u=>(h+.44*profile(u))*scale,flame,col);
       }
     }
@@ -331,7 +333,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el}) {
       ctx.quadraticCurveTo(-h*.145,-h*.14,0,-h*(i%2?1:1.56));
       ctx.rotate(PI/2);
     }
-    fill('#fff');ctx.restore();
+    fill(glint);ctx.restore();
   }
   if(!el)fragments();
   else{

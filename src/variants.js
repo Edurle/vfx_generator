@@ -35,7 +35,7 @@ function variantBatch(base,previous=[]){
   });
 }
 
-function createVariantPicker({icon,outlines,progress,pressed}){
+function createVariantPicker({icon,outlines,progress,pressed,compose}){
   const dialog=document.querySelector('#variants');
   const $=s=>dialog.querySelector(s);
   const play=$('#compare-play'),scrub=$('#compare-scrub'),grid=$('#candidates');
@@ -80,7 +80,7 @@ function createVariantPicker({icon,outlines,progress,pressed}){
       const ctx=strip.getContext('2d');
       recipes.forEach((recipe,i)=>{
         FX.draw(tile,recipe,frame);
-        ctx.drawImage(tile,i*size,0);
+        if(!compose(ctx,tile,i*size,size,size))ctx.drawImage(tile,i*size,0);
       });
       cache.set(frame,strip);
     }
