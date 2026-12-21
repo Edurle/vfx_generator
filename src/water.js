@@ -1,7 +1,8 @@
-function waterField(c,drawn){
+function waterField(c,drawn,colors){
   const {sin,cos,sqrt,max,abs,min}=Math;
   const {n,N,step,field,light:surface,bead,flame:foam,contour}=celField(c);
   const light=drawn?new Float32Array(surface.length):surface;
+  const reflection=colors&&new Float32Array(surface.length);
   function paint(ink,edge,main,sky,glint,t,highlights){
     // A broad cool underside and a second narrow reflected rim. Light
     // follows changes in local thickness, including newly exposed edges.
@@ -15,9 +16,39 @@ function waterField(c,drawn){
         const ripple=.08*sin(i*step*.061+j*step*.027+t)+.07*cos(j*step*.086-t*2);
         const rim=max(0,1-abs(h-.73)*3.2);
         light[k]=min((h-.48)*9,.27+.14*h+facing*.43+rim*.41+ripple);
+        if(colors){
+          // Bend a pair of moving wave fronts around local changes in
+          // thickness. Both phases repeat exactly after a full cycle.
+          const x=i*step+46*dx,y=j*step+53*dy;
+          const a=.054*x+.031*y+1.2*sin(.049*y-t)+t;
+          const b=.019*x-.065*y+.73*cos(.062*x+t)-2*t;
+          const caustic=1-abs(sin(a)+.64*cos(b));
+          reflection[k]=min((h-.49)*6,caustic+.24*facing-.18*rim);
+          if(drawn)surface[k]*=.73+.19*cos(2*a-b)+.18*sin(2*b-a);
+        }
       }
     }
     c.save();c.translate(-256,-256);c.scale(step,step);c.lineJoin='round';
+    if(colors){
+      // Retain partial coverage inside the sheet. Reflections and foam
+      // can be opaque without baking the scene into the exported sprite.
+      const alpha=c.globalAlpha;
+      c.globalAlpha=alpha*.39;
+      contour(field,.5,edge,ink,2.3);
+      c.clip();
+      c.globalAlpha=alpha*.34;contour(light,.28,main);
+      c.globalAlpha=alpha*.55;contour(light,.74,sky);
+      c.globalAlpha=alpha*.22;contour(reflection,.69,colors.opal);
+      c.globalAlpha=alpha*.47;contour(reflection,.92,glint);
+      c.globalAlpha=alpha*.91;contour(light,1.045,glint);
+      c.globalAlpha=alpha;contour(light,1.19,colors.ivory);
+      c.save();c.scale(1/step,1/step);c.translate(256,256);highlights();c.restore();
+      if(drawn){
+        contour(surface,.51,glint);
+        contour(surface,.85,colors.ivory);
+      }
+      c.restore();return;
+    }
     contour(field,.5,edge,ink,3.25);
     c.clip();
     contour(light,.325,main,drawn?null:ink,1.1);
@@ -35,7 +66,7 @@ function waterField(c,drawn){
   return {bead,foam,paint};
 }
 
-function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
+function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el,paint:colors}){
   const {PI,sin,cos,abs,atan2,hypot,min,max}=Math,tau=PI*2;
   const kind=p.shape,phase=f/frames,t=phase*tau,warp=p.warp/100,erosion=p.erosion/100;
   const stream=id=>random(p.seed*19001+id*7207);
@@ -49,8 +80,9 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
   const high=max(r,g,b),delta=high-min(r,g,b);
   const hue=!delta?0:60*(high===r?(g-b)/delta:high===g?2+(b-r)/delta:4+(r-g)/delta);
   const tint=(offset,L)=>'hsl('+(hue+offset*(hue>92&&hue<235?1:-1))+' '+min(100,delta*180)+'% '+L+'%)';
-  const main=p.color,ink=tint(28,17),deep=tint(17,41),sky=tint(-11,67),glint=tint(-16,86);
-  const {bead,foam,paint}=waterField(c,p.ink);
+  const main=colors?.body??p.color,ink=colors?.ink??tint(28,17),deep=colors?.shadow??tint(17,41);
+  const sky=colors?.face??tint(-11,67),glint=colors?.light??tint(-16,86);
+  const {bead,foam,paint}=waterField(c,p.ink,colors);
   const crests=[];
   const bands=[],sparkles=[],holes=[],spray=[],elements=[],landings=[];
   const floor=119,energy=.82+.23*p.force/100;
@@ -83,6 +115,21 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
         }
         c.closePath();c.fillStyle=color;c.fill();
       }
+      if(colors){
+        c.save();c.globalAlpha*=.58;
+        stripe(-1,.75,shade?deep:sky);c.restore();
+        stripe(-.94,shade?-.79:-.56,shade?colors.opal:glint);
+        if(!shade){
+          stripe(-.76,-.55,colors.ivory);
+          const [x,y,nx,ny,r]=line[Math.round(16+11*sin(t+line[0][0]*.031))];
+          if(r>3){
+            c.save();c.translate(x-.68*r*nx,y-.68*r*ny);c.rotate(atan2(-nx,ny));
+            c.beginPath();c.ellipse(0,0,r*.67,r*.112,0,0,tau);
+            c.fillStyle=colors.gold;c.fill();c.restore();
+          }
+        }
+        continue;
+      }
       if(p.ink){
         if(shade)stripe(-.64,.84,deep);
         else{
@@ -105,7 +152,11 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     }
     for(const [x,y,r] of sparkles){
       c.beginPath();c.ellipse(x-.27*r,y-.4*r,r*.39,r*.25,-.54,0,tau);
-      c.fillStyle='#fff';c.fill();
+      c.fillStyle=colors?.ivory??'#fff';c.fill();
+      if(colors){
+        c.beginPath();c.arc(x,y,r*.72,.22,1.46);
+        c.strokeStyle=glint;c.lineWidth=r*.13;c.stroke();
+      }
       if(r>9&&p.glow){
         const halo=c.createRadialGradient(x,y,0,x,y,r*1.35);
         halo.addColorStop(0,'#faffffbf');halo.addColorStop(1,'#d8ffff00');
@@ -168,6 +219,27 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       else if(r>.7)spray.push([px,py,r,1.5,a]);
     }
   }
+  // Break the crest into small fans. The leading drop outruns the foam,
+  // stretches along its path and falls back under gravity.
+  function spindrift(id,at,lo,hi,size,side){
+    if(!colors||hi<=lo||size<.4)return;
+    const rng=stream(430+id);
+    for(let i=0;i<9;i++){
+      const u=wrap(phase*2+rng()),v=lo+(hi-lo)*(.22*u+.78*rng());
+      const [x,y]=at(v),[X,Y]=at(v+.001);
+      const a=atan2(Y-y,X-x);
+      const dx=cos(a),dy=sin(a),speed=(.75+rng())*size;
+      const vx=(1.7*dx-side*dy)*speed,vy=(1.7*dy+side*dx-1.58)*speed;
+      const d=size*(1.12+.47*rng()),scale=.66+erosion*.67;
+      const px=x-side*dy*d+vx*u,py=y+side*dx*d+vy*u+2.52*size*u*u;
+      const k=sin(PI*u)**.76*clamp((232-hypot(px,py))/29);
+      const r=k*scale*size*(.085+.16*rng());
+      if(r<.4)continue;
+      const tilt=atan2(vy+5.04*size*u,vx);
+      spray.push([px,py,r,1.18+1.31*(1-u),tilt]);
+      if(i%3===0)spray.push([px-.11*vx,py-.11*vy,r*.41,1.25,tilt]);
+    }
+  }
   // Drops leave a moving source with a launch velocity. The flight time is
   // solved against the pool so that a new ring starts exactly on contact.
   function scatter(id,n,source,delay,span){
@@ -225,6 +297,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       thread(i,at,release,1,(v,u)=>width*(1.14-.72*v)*(.68+.35*sin(PI*u)),
         .25+.97*release);
       flecks(i,at,.41,1.17,6,k*rise,side);
+      spindrift(i,at,max(.55,release),1,width*.55,-side);
       band(at,max(.02,release),.94,width*.34,side*width*.15,true);
       band(at,max(.15,release),.99,width*(p.ink?.39:.29),-width*.24);
       const [x,y]=at(1);
@@ -245,7 +318,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       if(power<.2)break;
       for(let j=1;j<9;j++){
         const v=j/9;
-        const lip=(.92-(p.ink?.32:.48)*sin(PI*v)**.61+.11*cos(t+i*3+v*4))*power;
+        const lip=(.92-(colors ? .51 : p.ink?.32:.48)*sin(PI*v)**.61+.11*cos(t+i*3+v*4))*power;
         const at=u=>{
           const a=paths[i](u),b=paths[i+1](u);
           return [a[0]*(1-v)+b[0]*v,a[1]*(1-v)+b[1]*v];
@@ -258,7 +331,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
         if(j===5){
           const u=wrap(phase+seed+i*.21);
           const [x,y]=at(lip*(.32+.59*u));
-          cut(x,y,((p.ink?8:12)+17*fall)*erosion*power*sin(PI*u),2.2,-2.5+i*.45);
+          cut(x,y,((colors?18:p.ink?8:12)+17*fall)*erosion*power*sin(PI*u),2.2,-2.5+i*.45);
         }
       }
     }
@@ -304,6 +377,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       const tail=sustain?0:ramp(f,4.8,12.6+i*.67);
       const k=sustain?1:smooth(head,0,.27)*(1-smooth(tail,.51,1));
       flecks(20+i,at,max(.14,tail),min(head*1.28,.92),9,k,-side);
+      spindrift(20+i,at,max(.31,tail),min(.74,head),k*(9+i),-side);
       thread(20+i,at,tail,head,(v,u)=>k*(14+(p.ink?15:9)*sin(PI*v)**2)*(1-.67*v)*(.89+.2*sin(PI*u)),.18+.6*head+.85*tail);
       band(at,tail,min(.8,head),k*7,side*5,true);
       band(at,max(.19,tail),head,k*6,-side*4);
@@ -340,7 +414,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       const [x,y]=at(v),[X,Y]=at(v+.001);
       const a=atan2(Y-y,X-x),nx=side*sin(a),ny=-side*cos(a);
       const d=offset*(1+.13*cos(9*v-2*t))+size*.21*sin(j*7.4);
-      const r=size*sin(PI*u)**.55*(.73+.26*cos(j*4));
+      const r=size*sin(PI*u)**.55*(.73+.26*cos(j*4))*(colors ? .76+.16*sin(5*j-t) : 1);
       const px=x+d*nx,py=y+d*ny;
       bead(px,py,r,1.36,a);
       foam(px+.19*r*nx,py+.19*r*ny,r*.95,1.46,a,1);
@@ -401,7 +475,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
       thread(i,at,0,1,v=>lift*(32+9*sin(6*v+t+i)),.21+.65*crash);
       if(i%2===0)band(at,.03,.98,(i===2?13:21)*lift,0,i!==2);
     }
-    const width=v=>lift*(43+10*cos(11*v-2*t)+14*smooth(v,.63,1));
+    const width=v=>lift*((colors?36:43)+10*cos(11*v-2*t)+14*smooth(v,.63,1));
     const tear=crash*(1.1+.6*erosion);
     const split=sustain?0:smooth(f,5.95,7.74);
     const neck=u=>max(0,1-split*(1.24+.56*erosion)*sin(PI*ramp(u,.46,.86))**2);
@@ -413,6 +487,8 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     froth(arc,.35,.78,18*crest*(1-split),41*crest,1,.16);
     froth(arc,.71+.17*split,1,26*crest,33*crest,1,.61);
     flecks(11,arc,.39,.95,26,crest,-1);
+    spindrift(11,arc,.36,.76,32*crest,-1);
+    spindrift(12,arc,.77,.98,23*crest,-1);
     crests.push([phase,...arc(.29),135*crest,95*crest,-.53]);
     for(let i=0;i<7;i++){
       const v=wrap(phase+i/7),u=.34+.64*v;
@@ -504,6 +580,7 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
     band(arc,.12,tip*.81,9*rise,-8*rise);
     band(arc,tip*.52,tip,8*rise,-29*rise);
     scatter(5,52,rand=>[run+59+82*rand(),-131+67*rand(),4+rand()*14,-17-23*rand()],3.3,4);
+    spindrift(11,arc,.36,.82,29*wet,-1);
     if(!sustain)scatter(6,44,rand=>[61+68*rand(),floor,rand()*34-17,-26-rand()*28],6.8,2);
   }
 
@@ -512,7 +589,10 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
   c.scale(scale,scale);
   const spread=sustain?.94+.05*cos(t):(.19+.81*start)*(.83+.24*smooth(f,3,18));
   const ring=sustain?1:(.46+.54*start)*(1-smooth(f,14,20));
+  c.save();
+  if(colors)c.globalAlpha*=.59;
   ripple(0,floor,185*spread,37*spread,8*ring,.6*sin(t));
+  c.restore();
   if(kind===0)fountain();
   else if(kind===1)splash();
   else if(p.ink)breaker();
@@ -536,6 +616,10 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el}){
   for(const [x,y,r,aspect,a] of spray){
     c.beginPath();c.ellipse(x,y,r*aspect,r,a,0,tau);
     c.fillStyle=r>1.8?sky:glint;c.fill();
+    if(colors&&r>1.4){
+      c.beginPath();c.ellipse(x-r*.15,y-r*.29,r*aspect*.57,r*.4,a,0,tau);
+      c.fillStyle=colors.ivory;c.fill();
+    }
   }
   for(const [x,y,u,h] of landings)ripple(x,y,u*h*4.3,u*h,sin(u*PI)*3,.2+u);
   for(const args of elements)el.emit(...args);

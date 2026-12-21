@@ -80,7 +80,7 @@ function createVariantPicker({icon,outlines,progress,pressed,compose}){
       const ctx=strip.getContext('2d');
       recipes.forEach((recipe,i)=>{
         FX.draw(tile,recipe,frame);
-        if(!compose(ctx,tile,i*size,size,size))ctx.drawImage(tile,i*size,0);
+        if(!compose(ctx,tile,i*size,size,size,recipe,frame))ctx.drawImage(tile,i*size,0);
       });
       cache.set(frame,strip);
     }

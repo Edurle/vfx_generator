@@ -1,7 +1,7 @@
 // Restrained pigment ramps for character studies. Each material
 // uses the same chosen hue, with cooler shadows and a warm edge light.
 const Fantasy=(()=>{
-  const supports=type=>[1,3,9,10,11,14].includes(type);
+  const supports=type=>[1,3,6,8,9,10,11,14].includes(type);
   function palette(hex,type){
     const [r,g,b]=hex.slice(1).match(/../g).map(n=>parseInt(n,16)/255);
     const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;
@@ -10,6 +10,17 @@ const Fantasy=(()=>{
     const chroma=Math.min(1,1.55*d);
     const tint=(shift,s,l)=>'hsl('+(hue+shift)+' '+s*chroma+'% '+(l+(hi+lo-1)*12)+'%)';
     const shade=warm?-1:1;
+    if(type===8)return {
+      ink:tint(28*shade,58,21),shadow:tint(21*shade,60,34),
+      body:tint(0,74,49),face:tint(-12*shade,63,66),light:tint(-7*shade,69,86),
+      opal:tint(47*shade,55,74),ivory:'#fff9e7',gold:'#ffda95'
+    };
+    if(type===6)return {
+      ink:tint(48*shade,22,13),soot:tint(47*shade,22,22),coal:tint(37*shade,24,33),
+      ash:tint(20*shade,26,49),shadow:tint(22*shade,63,23),dark:tint(14*shade,79,37),
+      body:tint(0,93,55),face:tint(-11*shade,94,61),gold:tint(-24*shade,97,71),
+      light:tint(-27*shade,97,84),ivory:'#fff4cc'
+    };
     if(type===9)return {
       ink:tint(42*shade,55,13),shadow:tint(36*shade,62,25),dark:tint(24*shade,68,36),
       body:tint(0,68,56),face:tint(11*shade,65,50),light:tint(-8*shade,65,82),

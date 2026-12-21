@@ -10,12 +10,14 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
      recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back'],
      extra:{recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']}},
     {name:'游侠',crop:[716,136,458,1241],face:[939,301],
-     recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front']},
+     recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front'],
+     extra:{recipe:{type:8,shape:2,color:'#39b8cf',ink:true},layout:[-.084,0,89,.056,.17,88,'front']}},
     {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],
      recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front'],
      extra:{recipe:{type:3,shape:1,angle:14,color:'#9762da',ink:true},layout:[-.12,0,89,.08,-.16,67,'front']}},
     {name:'战士',crop:[1848,113,643,1257],face:[2114,251],
-     recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front']}
+     recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front'],
+     extra:{recipe:{type:6,shape:1,color:'#ef592a',ink:true},layout:[-.056,0,87,.05,.01,108,'back']}}
   ];
   const actor={},fx={},glow=document.createElement('canvas');
   glow.width=glow.height=144;
@@ -31,15 +33,40 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     [actor.x,actor.y,actor.size,fx.x,fx.y,fx.size,order.value]=layout;
     select(fx);
   }
-  function compose(c,source,left,w,h){
+  // Only the portion of the character covered by water is displaced.
+  // Keep this preview-only canvas separate from the transparent FX surface.
+  const glass=document.createElement('canvas');
+  glass.width=glass.height=384;
+  function refract(c,source,x,y,s,ax,ay,aw,ah,recipe,frame){
+    const g=glass.getContext('2d'),n=glass.width,scale=n/s;
+    const phase=2*Math.PI*frame/FX.frames;
+    const [cx,cy,cw,ch]=hero.crop;
+    g.clearRect(0,0,n,n);
+    for(let row=0;row<n;row+=2){
+      const v=((y-ay)+row/scale)/ah;
+      if(v>=1||v+2/scale/ah<=0)continue;
+      const start=Math.max(0,v),end=Math.min(1,v+2/scale/ah);
+      const shift=(2+recipe.warp*.08)*(Math.sin(row*.073-phase)+.44*Math.sin(row*.16+phase*2));
+      g.drawImage(hero.image,cx,cy+start*ch,cw,(end-start)*ch,
+        (ax-x)*scale+shift,row+(start-v)*ah*scale,aw*scale,(end-start)*ah*scale);
+    }
+    g.save();g.globalCompositeOperation='destination-in';g.drawImage(source,0,0,n,n);g.restore();
+    c.save();c.globalCompositeOperation='destination-out';c.drawImage(source,x,y,s,s);
+    c.globalCompositeOperation='lighter';c.drawImage(glass,x,y,s,s);c.restore();
+  }
+  let recipe,frame;
+  function compose(c,source,left,w,h,settings=recipe,pose=frame){
     if(canvas.hidden||!hero)return false;
     const u=Math.min(w,h),s=fx.size*u/100,x=w/2+fx.x*u-s/2,y=h/2+fx.y*u-s/2;
     const [, ,cw,ch]=hero.crop,ratio=actor.size*u/(100*Math.max(cw,ch));
     const aw=cw*ratio,ah=ch*ratio;
     c.save();c.translate(left,0);c.beginPath();c.rect(0,0,w,h);c.clip();
     c.imageSmoothingQuality='high';
-    c.drawImage(hero.image,...hero.crop,(w-aw)/2+actor.x*u,(h-ah)/2+actor.y*u,aw,ah);
+    const ax=(w-aw)/2+actor.x*u,ay=(h-ah)/2+actor.y*u;
+    c.drawImage(hero.image,...hero.crop,ax,ay,aw,ah);
     if(light.checked){
+      if(settings?.type===8&&settings.fantasy&&order.value==='front')
+        refract(c,source,x,y,s,ax,ay,aw,ah,settings,pose);
       // A small blurred copy tints only opaque character pixels.
       const g=glow.getContext('2d');
       g.clearRect(0,0,144,144);g.filter='blur(6px)';g.drawImage(source,12,12,120,120);
@@ -145,5 +172,5 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
   };
   canvas.onlostpointercapture=()=>drag=null;
   place();
-  return {draw,compose};
+  return {draw(p,f){recipe=p;frame=f;draw()},compose};
 }

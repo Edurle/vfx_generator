@@ -17,7 +17,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       }
       return sum;
     }
-    for(const type of [3,9])for(const shape of [0,1,2])for(const ink of [false,true]){
+    for(const type of [3,6,8,9])for(const shape of [0,1,2])for(const ink of [false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type]};
       function draw(f,settings){
         FX.draw(c,{...recipe,...settings},f);
@@ -33,15 +33,25 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       }
       if(type===3&&coverage(4,true)<=coverage(6,true))
         throw Error('Missing lightning flash '+[shape,ink]);
+      if(type===6&&coverage(4,true)<=coverage(12,true))
+        throw Error('Blast core did not cool '+[shape,ink]);
       if(coverage(5)<=coverage(16)||draw(19).some(x=>x))
         throw Error('Incomplete release '+[type,shape,ink]);
       const a=draw(5),b=draw(10);
+      if(type===8){
+        let clear=0,solid=0;
+        for(let i=3;i<a.length;i+=4){
+          if(a[i]>80&&a[i]<206)clear++;
+          if(a[i]>240)solid++;
+        }
+        if(clear<300||solid<40)throw Error('Water needs translucent sheets and bright foam '+[shape,ink]);
+      }
       for(const settings of [{texture:0},{erosion:0},{warp:83},{seed:17},{color:'#ff845a'}]){
         if(!difference(a,draw(5,settings))&&!difference(b,draw(10,settings)))
           throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(settings)]);
       }
     }
-    for(const type of [10,11])for(const shape of [0,1,2])for(const ink of [false,true]){
+    for(const type of [8,10,11])for(const shape of [0,1,2])for(const ink of [false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type],sustain:true};
       function render(f,extra){
         FX.draw(c,{...recipe,...extra},f);
@@ -63,10 +73,10 @@ module.exports=async function checkScene(page,dir,download,exportAll){
         throw Error('Fantasy release or random access failed '+[type,shape,ink]);
     }
   });
-  console.log('Wind and fire controls, releases and 48 fantasy loop joins passed');
+  console.log('Fantasy controls, water transparency, releases and 72 fantasy loop joins passed');
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=c.height=156;
-    for(const type of [1,3,9,10,11,14])for(const shape of [0,1,2]){
+    for(const type of [1,3,6,8,9,10,11,14])for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],fantasy:true};
       function render(f,extra={}){
         FX.draw(c,{...p,...extra},f);return c.toDataURL();
@@ -98,13 +108,10 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     await page.waitForSelector('#cast button:nth-child(4)');
     for(let i=0;i<4;i++){
       await page.locator('#cast button').nth(i).click();
-      const alternate=['ice',null,'lightning',null][i];
-      assert.equal(await page.isVisible('#try-alt'),!!alternate);
-      if(alternate){
-        await page.click('#try-alt');
-        await download('#save','second-study.json');
-        assert.deepEqual(JSON.parse(read('second-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+alternate+'.json')));
-      }
+      const alternate=['ice','liquid','lightning','explosion'][i];
+      await page.click('#try-alt');
+      await download('#save','second-study.json');
+      assert.deepEqual(JSON.parse(read('second-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+alternate+'.json')));
       await page.click('#try-look');
       await download('#save','study.json');
       assert.deepEqual(JSON.parse(read('study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+ids[i]+'.json')));
@@ -140,10 +147,17 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   await page.click('#compare');
   assert.match(await page.textContent('#compare-effect'),/幻想手绘/);
   await page.click('#compare-apply');
-  for(const id of ['ice','lightning',...ids]){
+  for(const id of ['liquid','explosion','ice','lightning',...ids]){
     const name='fantasy-'+id,file='examples/'+name+'.json';
     await page.click('#reset');await page.setInputFiles('#file',file);
     await page.waitForFunction(()=>document.querySelector('#fantasy').getAttribute('aria-pressed')==='true');
+    if(id==='liquid'){
+      const unlit=await shot(),fxOnly=await preview();
+      await page.check('#relight');
+      assert.ok(!unlit.equals(await shot()));
+      assert.equal(await preview(),fxOnly);
+      await page.click('#compare');await page.click('#compare-apply');
+    }
     await exportAll(name);
   }
   await page.click('#character-mode');

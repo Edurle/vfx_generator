@@ -1,6 +1,6 @@
 // Cel animation for expanding gas and buoyant smoke.
 // Work in the same centred 512-unit drawing space as the other effects.
-function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
+function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
   const {sin,cos,PI,abs}=Math,tau=2*PI;
   const kind=p.shape,force=p.force/100,warp=p.warp/100,er=p.erosion/100;
   const stream=n=>random(p.seed*17881+p.type*641+n*10331);
@@ -15,8 +15,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
   const top=Math.max(r,g,b),d=top-Math.min(r,g,b);
   const hue=!d?0:60*(top===r?(g-b)/d:top===g?2+(b-r)/d:4+(r-g)/d);
   const tint=(offset,l,s=1)=>'hsl('+(hue+offset)+' '+(Math.min(100,d*171)*s)+'% '+l+'%)';
-  const white='#fff',main=p.color,cool=hue>90&&hue<235?1:-1;
-  const ink=tint(cool*42,10,.46);
+  const white=paint?.ivory??'#fff',main=paint?.body??p.color,cool=hue>90&&hue<235?1:-1;
+  const ink=paint?.ink??tint(cool*42,10,.46);
   function fill(color){c.closePath();c.fillStyle=color;c.fill()}
   function polygon(pts,color){
     c.beginPath();for(const v of pts)c.lineTo(...v);fill(color);
@@ -27,10 +27,10 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
   }
   function glow(x,y,r,color,k){
     if(!p.glow||r<1||k<=0)return;
-    const paint=c.createRadialGradient(x,y,0,x,y,r);
-    paint.addColorStop(0,color);paint.addColorStop(1,'transparent');
+    const halo=c.createRadialGradient(x,y,0,x,y,r);
+    halo.addColorStop(0,color);halo.addColorStop(1,'transparent');
     c.save();c.globalAlpha*=clamp(k*p.glow/100);c.globalCompositeOperation='lighter';
-    disk(x,y,r,paint);c.restore();
+    disk(x,y,r,halo);c.restore();
   }
   function sweep(x,y,rx,ry,a,span,width,color){
     if(width<.1||rx<=0)return;
@@ -46,8 +46,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
     polygon(pts,color);
   }
   function explosion(){
-    const hot=tint(-cool*18,57),gold=tint(-cool*30,70),red=tint(cool*10,44);
-    const soot=tint(cool*47,18,.21),coal=tint(cool*34,28,.27);
+    const hot=paint?.face??tint(-cool*18,57),gold=paint?.gold??tint(-cool*30,70),red=paint?.dark??tint(cool*10,44);
+    const soot=paint?.soot??tint(cool*47,18,.21),coal=paint?.coal??tint(cool*34,28,.27);
     const age=f/(frames-1),rng=stream(51),ground=kind===0?124:0;
     const grid=celField(c),{bead,flame}=grid;
     const holes=[],fronts=[];
@@ -145,10 +145,10 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
       }
     }
     for(const hole of holes)bead(...hole,true);
-    cloudLight(grid,[ink,soot,coal,tint(cool*22,40,.22),red,main,hot,gold,white],true);
+    cloudLight(grid,[ink,soot,coal,paint?.ash??tint(cool*22,40,.22),red,main,hot,gold,white],true);
     // Paint the fast, tapered flames that shear off the blast front.
     for(const [x,y,r,a,u,k] of fronts){
-      for(let i=0;i<6;i++){
+      for(let i=0;i<(paint?3:6);i++){
         const q=a+i*2.4+u*4.7;
         const d=r*(.86+.35*cos(i*4+seed)+.47*u);
         const w=r*k*k*(.21+.13*sin(3*i+seed));
@@ -165,6 +165,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
         sweep(x,y,d,d,q,span*.94,w*.58,gold);
         sweep(x,y,d,d,q+.06,span*.65,w*.18,white);
       }
+      if(paint)fireFront(x,y,r,a,u);
       glow(x,y,r*1.3,hot,k*.8);
       if(el){c.save();c.translate(x,y);el.rim(r*.89,13,r*k*.82);c.restore()}
       if(u<.15){
@@ -215,7 +216,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
         shade[k]=heated?min((h-.42)*25,light+shade[k]*2.06):min((h-.42)*10,light);
       }
     }
-    grid.layers(colors,heated?[.24,.5,.78,1.15,1.61,1.96,2.29,2.68]:[.24,.45,.61,.8]);
+    const heatCuts=paint?[.21,.5,.77,1.03,1.53,1.98,2.37,3.04]:[.24,.5,.78,1.15,1.61,1.96,2.29,2.68];
+    grid.layers(colors,heated?heatCuts:[.24,.45,.61,.8]);
   }
   function smoke(){
     const tones=[tint(26,26,.53),tint(21,39,.59),tint(13,55,.77),main,tint(-9,96,.61)];
@@ -481,10 +483,81 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
       }
     }
   }
+  // A bright core opens into counter-rotating pockets. The side nearest
+  // the centre stays lit while the outside rolls into soot and separates.
+  function fireFront(x,y,r,q,u){
+    const {dark,shadow,face,gold,light,soot,coal,ash}=paint;
+    const hot=1-smooth(.19,.54,u);
+    const roll=smooth(.08,.78,u);
+    const cool=smooth(.18,.56,u)*(1-smooth(.46,.94,u));
+    c.save();c.translate(x,y);
+    if(hot>0){
+      const R=r*hot;
+      billow(0,0,R*1.05,R*.88,q+.45,t+q,[shadow,dark,main,face]);
+      billow(-R*.08,-R*.12,R*.78,R*.68,-.16,q-t,[dark,main,gold,light]);
+    }
+    for(let i=0;i<6;i++){
+      const side=i%2?1:-1,b=q+i*tau/6;
+      const a=b+side*(.14*sin(b*4)+.41*roll);
+      const d=r*(.53+.16*sin(7*b)+.32*roll);
+      const size=r*(.45+.14*sin(b*5+q))*(1-.32*er*grain(i*16,u*63));
+      const k=1-smooth(.18+.09*cos(b),.54+.085*sin(b),u);
+      const turn=a+PI/2+side*roll*1.35;
+      const X=d*cos(a),Y=d*sin(a)-roll*size*.54;
+      if(k>.01){
+        const w=size*k;
+        billow(X,Y,w*1.23,w,turn,b+u*7,[shadow,dark,main,gold]);
+        const tongue=v=>{
+          const phi=a+side*(.74+(2.66+1.16*cos(4*b))*v+roll);
+          const radius=w*(1.21-.82*v+.12*sin(v*8+b));
+          return [X+cos(phi)*radius,Y+sin(phi)*radius];
+        };
+        curlLine(tongue,v=>w*(.31-.24*v),[face,gold]);
+        curlLine(tongue,v=>w*(.11-.1*v),[gold,light]);
+      }
+      const smoke=size*cool*(.91+.24*sin(b*7));
+      if(smoke>.6){
+        const spin=turn+side*roll;
+        const sx=X+cos(spin)*smoke*.8,sy=Y+sin(spin)*smoke*.8;
+        billow(sx,sy,smoke*1.16,smoke,spin,b+u*6,[ink,soot,coal,ash]);
+        const ember=1-smooth(.35,.78,u);
+        sweep(sx,sy,smoke,smoke*.93,a+PI*.64,1.92,smoke*.26*ember,dark);
+        sweep(sx,sy,smoke,smoke*.93,a+PI*.73,1.23,smoke*.11*ember,main);
+        if(ember>0){
+          const seam=v=>{
+            const theta=a+side*(v*2.48+.51),d=smoke*(.94-.61*v+.11*sin(v*8+q));
+            return [sx+d*cos(theta),sy+d*sin(theta)];
+          };
+          curlLine(seam,v=>smoke*.13*ember*(1-.65*v),[dark,face]);
+        }
+      }
+    }
+    const core=r*(1-smooth(.08,.41,u));
+    if(core>1){
+      billow(0,0,core*.74,core*.67,q-u*3,t,[main,face,gold,light]);
+      billow(0,-core*.04,core*.54,core*.47,-q+u*3,t+q,[gold,light,white,white]);
+      glow(0,0,core*1.5,gold,1.1);
+    }
+    // The fast outer fragments stop igniting as the fireball cools.
+    // Keep the long streaks on the first few frames, then leave hot cinders.
+    for(let i=0;i<17;i++){
+      const a=q+i*2.4,age=ramp(.06+.08*cos(i*5)**2,.72+.18*sin(i*3),u);
+      const k=sin(PI*age)**.78;
+      const length=r*(.13+.37*sin(i*17)**2)*(1-age)*k;
+      const w=r*.027*k;
+      if(w<.34)continue;
+      const d=r*(1.03+(.64+.36*cos(i*7))*ease(age));
+      c.save();c.translate(d*cos(a),d*sin(a)+r*.78*age*age);c.rotate(a+age*age*cos(a));
+      polygon([[-length,0],[-w,-w],[w*1.5,0],[0,w]],main);
+      polygon([[-length*.68,0],[0,-w*.47],[w,0],[0,w*.58]],gold);
+      c.restore();
+    }
+    c.restore();
+  }
   function paintedExplosion(){
-    const red=tint(cool*16,45),gold=tint(-cool*24,63),pale=tint(-cool*32,87);
-    const fire=[tint(cool*24,36),red,main,gold];
-    const ash=[ink,tint(cool*49,19,.23),tint(cool*38,33,.29),tint(cool*30,51,.33)];
+    const red=paint?.dark??tint(cool*16,45),gold=paint?.gold??tint(-cool*24,63),pale=paint?.light??tint(-cool*32,87);
+    const fire=[paint?.shadow??tint(cool*24,36),red,main,gold];
+    const ash=paint?[ink,paint.soot,paint.coal,paint.ash]:[ink,tint(cool*49,19,.23),tint(cool*38,33,.29),tint(cool*30,51,.33)];
     const base=kind===0?132:0;
     function burst(x,y,scale,delay,id){
       const u=(f-delay)/(frames-1-delay);
@@ -530,7 +603,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el}){
       const centre=r*(1-smooth(.41,.81,u));
       billow(0,-drift,centre,centre*.89,q*.17,t,ash);
       const R=r*heat;
-      if(R>1){
+      if(paint)fireFront(0,-drift,r,q,u);
+      else if(R>1){
         c.save();c.translate(0,-drift);c.rotate(q+.92*u);
         billow(0,0,R*1.04,R,.17,q+t,[red,main,gold,pale]);
         c.rotate(-u*.65);

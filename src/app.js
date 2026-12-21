@@ -148,7 +148,7 @@ function schedule(){
 function drawStrip(){thumbnails.forEach((c,i)=>FX.draw(c,p,thumbFrame(i)))}
 function draw(){
   FX.draw(view,p,frame);
-  scene.draw();
+  scene.draw(p,frame);
   $('#counter').textContent=String(frame+1).padStart(2,'0');
   scrub.value=frame;progress(scrub);
   thumbnails.forEach((c,i)=>pressed(c.parentElement,i===Math.floor(frame/2)));
