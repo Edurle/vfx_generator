@@ -1,6 +1,6 @@
 // A prism is built from cross sections. Neighbouring fragments share a
 // fracture line until they split, so the intact crystal and debris match.
-function drawIce(c,p,f,{random,noise,clamp,element}){
+function drawIce(c,p,f,{random,noise,clamp,element,paint}){
   const {sin,cos,PI,min,max,abs,hypot}=Math,tau=2*PI;
   const force=p.force/100,warp=p.warp/100,erosion=p.erosion/100;
   const stream=id=>random(p.seed*23497+id*31991);
@@ -13,8 +13,9 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
   const top=max(r,g,b),delta=top-min(r,g,b);
   const hue=!delta?0:60*(top===r?(g-b)/delta:top===g?2+(b-r)/delta:4+(r-g)/delta);
   const tint=(d,L)=>'hsl('+(hue+d*(hue>75&&hue<241?1:-1))+' '+min(100,delta*210)+'% '+L+'%)';
-  const ink=tint(44,15),deep=tint(39,33),blue=tint(27,49),mid=tint(14,60);
-  const main=p.color,pale=tint(-5,88),white='#fff';
+  const ink=paint?.ink??tint(44,15),deep=paint?.shadow??tint(39,33);
+  const blue=paint?.dark??tint(27,49),mid=paint?.face??tint(14,60);
+  const main=paint?.body??p.color,pale=paint?.light??tint(-5,88),white=paint?.ivory??'#fff';
   const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const along=(x,y,a,d)=>[x+sin(a)*d,y-cos(a)*d];
   function poly(pts,color,border,width=1){
@@ -52,6 +53,48 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
     c.restore();
   }
   const gleams=[],tips=[];
+  // A single travelling reflection bends at the central ridge. Work in
+  // crystal space so each broken piece keeps its own inclusions and bevel.
+  function refraction(id,w,h,delay,L,M,R,A,B,C){
+    if(w<11||h<35)return;
+    const phase=seed+id*2.41;
+    const t=ramp(f,delay+.7,delay+8.9);
+    const level=1.52*t-.26+.065*sin(phase);
+    for(const side of [-1,1]){
+      const left=side<0,U=left?L:R,V=left?A:C;
+      const span=left ? .32 : -.57;
+      c.save();c.beginPath();
+      for(const pt of [U,M,B,V])c.lineTo(...pt);
+      c.closePath();c.clip();
+      const gradient=c.createLinearGradient(0,0,w*span,-h);
+      gradient.addColorStop(0,ink);gradient.addColorStop(.28,left?mid:deep);
+      gradient.addColorStop(.52,left?pale:paint.opal);gradient.addColorStop(.69,blue);
+      gradient.addColorStop(1,main);
+      c.globalAlpha*=left ? .38 : .5;
+      poly([U,M,B,V],gradient);
+      const at=(x,y)=>[side*x*w,-h*(y+span*x*.52)];
+      const v=level+(left?0:.085);
+      const band=(y,width,color)=>poly([at(-.42,y),at(1.55,y+.025),at(1.55,y+width),at(-.42,y+.57*width)],color);
+      band(v,.15,left?white:paint.opal);
+      band(v-.04,.041,left?paint.gold:pale);
+      band(v-.38,.065,left?main:paint.opal);
+      const m=mix(M,B,.28+.18*sin(phase+side));
+      poly([m,mix(m,V,.84),mix(m,U,.35)],left?pale:main);
+      poly([mix(U,V,.18),mix(U,V,.69),mix(M,B,.76)],left?main:deep);
+      if(w>24){
+        const rand=stream(id*41+side);
+        for(let i=0;i<7;i++){
+          const x=.12+.76*rand(),y=rand(),s=.019+.059*rand();
+          poly([at(x,y),at(x+s,y+.004),at(x+s*.44,y+s*.62)],i%3?pale:white);
+        }
+      }
+      c.restore();
+    }
+    line([L,A],pale,1.25);
+    line([M,B],pale,Math.min(1.5,w*.042));
+    poly([B,mix(B,A,.11),mix(B,M,.52)],white);
+    poly([C,mix(C,B,.08),mix(C,R,.46)],paint.opal);
+  }
   // Draw the complete faces first. During the break each shard clips
   // the same artwork along its two shared cuts before moving away.
   function iceBlade(id,x,y,a,len,width,delay,split,gem){
@@ -97,6 +140,16 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
         poly([C,mix(C,B,.14),mix(R,M,.85)],main);
         line([L,M,B],main,1.7);
         line([A,mix(A,B,.69)],white,2.6);
+      }
+      if(paint){
+        refraction(id,w,h,delay,L,M,R,A,B,C);
+        poly([T,mix(T,B,.83),mix(T,C,.73)],paint.opal);
+        line([A,T],white,w>20?1.9:1);
+        if(w>24){
+          line([mix(A,B,.08),B,mix(B,C,.36)],paint.gold,1.25);
+          glint(...mix(A,B,ramp(f,delay+2,delay+8)),min(w*.32,17)*sin(PI*ramp(f,delay+2,delay+8)),.28);
+        }
+      }else if(w>15){
         // A slanted highlight crosses all facets while the ice sets.
         const v=ramp(f,delay+1,delay+7.4)*1.7-.31;
         c.save();c.beginPath();for(const pt of outline)c.lineTo(...pt);c.clip();
@@ -105,13 +158,13 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
         poly([point(-1.3,v-.19),point(1.3,v+.45),point(-1.3,v-.15)],white);
         c.restore();
       }
-      if(w>16&&f===Math.round(delay+4)){
+      if(!paint&&w>16&&f===Math.round(delay+4)){
         c.save();c.globalAlpha*=.48;
         poly([A,T,C,mix(C,R,.36),mix(M,B,.27),mix(L,A,.56)],pale);c.restore();
         poly([T,A,mix(L,A,.75),mix(B,A,.33)],white);
       }
       if(flash){
-        c.save();c.globalAlpha*=flash*.78;poly(outline,white);c.restore();
+        c.save();c.globalAlpha*=flash*(paint ? .48 : .78);poly(outline,white);c.restore();
       }
     }
     const cuts=[
@@ -212,7 +265,7 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
         if(j===1)poly([L,B,mix(M,B,.24)],mid);
         // A specular reflection travels up the crystal as it freezes.
         const v=ramp(f,delay+.8,split)*5-j;
-        if(v>-.3&&v<1.42){
+        if(!paint&&v>-.3&&v<1.42){
           const lo=clamp(v-.33),hi=clamp(v+.22);
           poly([mix(L,A,lo),mix(M,B,clamp(lo+.25)),mix(M,B,hi),mix(L,A,clamp(hi-.25))],pale);
         }
@@ -221,6 +274,7 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
       line([A,L],pale,fine?1.16:2.1);
       line([C,R],ink,fine?.86:1.4);
       line([M,B],main,fine?.74:1.6);
+      if(paint)refraction(id,w,h,delay,L,M,R,A,B,C);
       // Brighten the growing front, then draw a crack along the exact
       // contour that will separate when the neighbouring section moves.
       if(flash){
@@ -327,11 +381,11 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
     c.save();c.scale(grow,grow);c.rotate(.19);
     if(p.ink&&cold){
       const ring=Array.from({length:6},(_,i)=>along(0,0,i*tau/6,66*cold));
-      poly(ring,blue,pale,2);
+      poly(ring,blue,paint?.gold??pale,2);
       for(let j=0;j<6;j++){
         const a=ring[j],b=ring[(j+1)%6];
         poly([a,b,mix([0,0],b,.57)],j%2?mid:deep);
-        poly([a,mix(a,b,.36),mix([0,0],a,.57)],main);
+        poly([a,mix(a,b,.36),mix([0,0],a,.57)],paint?.opal??main);
       }
     }
     for(let i=0;i<6;i++){
@@ -339,6 +393,7 @@ function drawIce(c,p,f,{random,noise,clamp,element}){
       const h=(p.ink?86:72)*cold;
       poly([[-11*cold,0],[0,-h],[11*cold,0]],main);
       poly([[-5*cold,0],[0,-h],[3*cold,0]],white);
+      if(paint)poly([[0,-h*1.2],[4*cold,-h],[0,-h*.87],[-4*cold,-h]],paint.gold);
       for(const s of [-1,1]){
         poly([[0,-h*.35],[s*24*cold,-h*.68],[0,-h*.54]],pale);
       }

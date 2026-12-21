@@ -17,6 +17,30 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       }
       return sum;
     }
+    for(const type of [3,9])for(const shape of [0,1,2])for(const ink of [false,true]){
+      const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type]};
+      function draw(f,settings){
+        FX.draw(c,{...recipe,...settings},f);
+        return g.getImageData(0,0,160,160).data;
+      }
+      function coverage(f,lit=false){
+        const pixels=draw(f);
+        let area=0;
+        for(let i=0;i<pixels.length;i+=4){
+          if(pixels[i+3]>96&&(!lit||Math.min(pixels[i],pixels[i+1],pixels[i+2])>215))area++;
+        }
+        return area;
+      }
+      if(type===3&&coverage(4,true)<=coverage(6,true))
+        throw Error('Missing lightning flash '+[shape,ink]);
+      if(coverage(5)<=coverage(16)||draw(19).some(x=>x))
+        throw Error('Incomplete release '+[type,shape,ink]);
+      const a=draw(5),b=draw(10);
+      for(const settings of [{texture:0},{erosion:0},{warp:83},{seed:17},{color:'#ff845a'}]){
+        if(!difference(a,draw(5,settings))&&!difference(b,draw(10,settings)))
+          throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(settings)]);
+      }
+    }
     for(const type of [10,11])for(const shape of [0,1,2])for(const ink of [false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type],sustain:true};
       function render(f,extra){
@@ -42,7 +66,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   console.log('Wind and fire controls, releases and 48 fantasy loop joins passed');
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=c.height=156;
-    for(const type of [1,10,11,14])for(const shape of [0,1,2]){
+    for(const type of [1,3,9,10,11,14])for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],fantasy:true};
       function render(f,extra={}){
         FX.draw(c,{...p,...extra},f);return c.toDataURL();
@@ -51,7 +75,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       if(image===blank||image===render(5,{fantasy:false})||image!==render(5))
         throw Error('Paint or seek failed '+[type,shape]);
       for(const element of [undefined,'ice','volt','fire']){
-        const settings={element,ink:type!==14,sustain:type!==1};
+        const settings={element,ink:type!==14,sustain:FX.supportsLoop(type)};
         if(render(5,settings)===blank||settings.sustain&&render(0,settings)!==render(20,settings))
           throw Error('Paint or loop failed '+[type,shape,element]);
       }
@@ -74,6 +98,13 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     await page.waitForSelector('#cast button:nth-child(4)');
     for(let i=0;i<4;i++){
       await page.locator('#cast button').nth(i).click();
+      const alternate=['ice',null,'lightning',null][i];
+      assert.equal(await page.isVisible('#try-alt'),!!alternate);
+      if(alternate){
+        await page.click('#try-alt');
+        await download('#save','second-study.json');
+        assert.deepEqual(JSON.parse(read('second-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+alternate+'.json')));
+      }
       await page.click('#try-look');
       await download('#save','study.json');
       assert.deepEqual(JSON.parse(read('study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+ids[i]+'.json')));
@@ -109,7 +140,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   await page.click('#compare');
   assert.match(await page.textContent('#compare-effect'),/幻想手绘/);
   await page.click('#compare-apply');
-  for(const id of ids){
+  for(const id of ['ice','lightning',...ids]){
     const name='fantasy-'+id,file='examples/'+name+'.json';
     await page.click('#reset');await page.setInputFiles('#file',file);
     await page.waitForFunction(()=>document.querySelector('#fantasy').getAttribute('aria-pressed')==='true');

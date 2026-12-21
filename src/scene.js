@@ -4,13 +4,16 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
   const mode=$('#character-mode'),canvas=$('#scene'),tools=$('#scene-tools');
   const order=$('#scene-order'),size=$('#scene-size'),light=$('#relight');
   const file=$('#actor-file'),suggest=$('#try-look'),cast=$('#cast');
+  const alternate=$('#try-alt');
   const examples=[
     {name:'魔女',crop:[74,175,570,1194],face:[364,363],
-     recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back']},
+     recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back'],
+     extra:{recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']}},
     {name:'游侠',crop:[716,136,458,1241],face:[939,301],
      recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front']},
     {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],
-     recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front']},
+     recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front'],
+     extra:{recipe:{type:3,shape:1,angle:14,color:'#9762da',ink:true},layout:[-.12,0,89,.08,-.16,67,'front']}},
     {name:'战士',crop:[1848,113,643,1257],face:[2114,251],
      recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front']}
   ];
@@ -67,6 +70,8 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     for(const button of cast.children)pressed(button,button===person.button);
     suggest.hidden=!person.recipe;
     if(person.recipe)$('#try-look span').textContent='试搭'+FX.names[person.recipe.type];
+    alternate.hidden=!person.extra;
+    if(person.extra)alternate.textContent='试搭'+FX.names[person.extra.recipe.type];
     draw();
   }
   function portrait(person){
@@ -95,7 +100,9 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     if(active&&!requested)loadLocal();
     resize();
   };
-  suggest.onclick=()=>{place(hero.layout);onTry(hero.recipe)};
+  function tryLook(look){place(look.layout);onTry(look.recipe)}
+  suggest.onclick=()=>tryLook(hero);
+  alternate.onclick=()=>tryLook(hero.extra);
   $('#import-actor').onclick=()=>file.click();
   file.onchange=async()=>{
     const png=file.files[0];if(!png)return;
