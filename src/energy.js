@@ -15,7 +15,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
   const cool=hue>=60&&hue<=230?1:-1;
   const ink=paint?.ink??tint(cool*50,13),deep=paint?.shadow??tint(cool*39,34),shadow=paint?.dark??tint(cool*22,49);
   const main=paint?.body??p.color,light=paint?.face??tint(-cool*19,72),pale=paint?.light??tint(-cool*14,91);
-  const white=paint&&frame!==4?paint.ivory:'#fff';
+  const white=paint&&(p.type!==3||frame!==4)?paint.ivory:'#fff';
   const smooth=(v,a,b)=>{const u=clamp((v-a)/(b-a));return u*u*(3-2*u)};
   function gradient(x,y,r,stops){
     const grad=c.createRadialGradient(x,y,0,x,y,r);
@@ -458,6 +458,60 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     spark(0,0,-.04,181*flash,13*flash,white,.22);
     aura(0,0,105,white,flash);
   }
+  // The shell is a wash, so the rear orbit and the scene remain visible.
+  // Keep the path current for the plasma field's clipping pass.
+  function shellWash(r,color){
+    if(!paint)return disk(0,0,r,color);
+    c.save();
+    c.globalAlpha*=kind===2?.73:.54;
+    disk(0,0,r,color);
+    c.restore();
+  }
+
+  // A moving charge draws filaments through the shell. Core and trails
+  // share a centre, while the high reflections stay on the outer sphere.
+  function crystal(r,x,y,core,spin){
+    const sun=kind===2,plasma=kind===1;
+    c.save();c.translate(x,y);
+    const count=sun?6:plasma?4:3;
+    for(let i=0;i<count;i++){
+      const u=wrap(phase+i/count),life=sin(PI*u);
+      const a=spin+i*tau/count+t*(sun?-1:1);
+      const trail=[];
+      for(let j=0;j<=36;j++){
+        const v=j/36;
+        const angle=a+(sun?1:-1)*v*(plasma?.63:2.47)+warp*.29*sin(v*7+t+i);
+        const radius=core*.62+(r*.78-core*.62)*v;
+        const w=(sun?16:10)*sin(PI*v)**.74*life*(1-.57*er*grain(73*v,i*17));
+        trail.push([...polar(angle,radius),...polar(angle,w)]);
+      }
+      ribbon(trail,[[-1,1,main],[-.6,.84,paint.gold],[.07,.61,white]]);
+      const [px,py]=trail[28];
+      spark(px,py,a,11*life,4*life,white);
+    }
+    const k=.5+.5*sin(2*t+spin);
+    disk(0,0,core*1.35,gradient(0,0,core*1.35,[[0,white],[.47,white],[.74,paint.gold],[1,'transparent']]));
+    disk(0,0,core*.65,white);
+    crescent(core*1.44,core*1.44,-t+spin,3.85,3+4*k,pale);
+    c.restore();
+    // Two offset lens-shaped reflections and a broken rim catch the light.
+    const a=3.64+.12*cos(t+spin);
+    c.save();c.globalAlpha*=.49;
+    crescent(r-4,r-4,a-.54,1.98,26+7*k,pale);
+    crescent(r-3,r-3,a+2.73,1.66,17,light);
+    c.restore();
+    crescent(r-6,r-6,a-.15,.84,9,white);
+    crescent(r-9,r-9,a+.78,.27,6,white);
+    crescent(r-3,r-3,a+2.95,.97,6,paint.gold);
+    spark(...polar(a+.06,r-8),-.31,15+13*k,7,white,.82);
+    for(let i=0;i<5;i++){
+      const q=spin+i*tau/5+.24*sin(t+i);
+      const span=1.2*(1-.67*er*grain(91*cos(q),91*sin(q)));
+      crescent(r+2,r+2,q,span,5,deep);
+      crescent(r+3,r+3,q+.05,span*.86,3.5,i%2?paint.gold:pale);
+    }
+  }
+
   // The orbiting lights cross the silhouette twice per turn. Draw each half
   // on its own side of the sphere, keeping the same head and tail position.
   function starTracks(front,spin){
@@ -474,7 +528,8 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         const w=(i?10:21)*sweep*(1-trail)**2+1.1;
         band.push([...path(a),w*cos(a),w*sin(a)]);
       }
-      ribbon(band,[[-1.21,1.22,deep],[-.98,1,main],[-.41,.91,white]]);
+      ribbon(band,paint?[[-1.3,1.3,ink],[-1,1,front?main:shadow],[-.51,1,paint.gold],[.27,.96,white]]:
+        [[-1.21,1.22,deep],[-.98,1,main],[-.41,.91,white]]);
       if((sin(head)>0)===front){
         const [x,y]=path(head);
         aura(x,y,64,main,1.24);
@@ -498,7 +553,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       grid.flame(...polar(a,124),29,1.32,a,1);
     }
     grid.bead(x,y,30+6*sin(t+spin),1,0,true);
-    disk(0,0,127,gradient(x,y,143,[[0,white],[.24,white],[.5,light],[.86,main],[1,shadow]]));
+    shellWash(127,gradient(x,y,143,[[0,white],[.24,white],[.5,light],[.86,main],[1,shadow]]));
     c.save();c.clip();
     grid.layers([gradient(x,y,142,[[0,shadow],[.59,deep],[1,ink]]),shadow],[.77]);
     c.restore();
@@ -555,12 +610,12 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     if(star)starTracks(false,spin);
     if(sun)corona(spin);
     if(el)el.rim(R-4,12,72,spin+.31*breath);
-    disk(0,0,R+3,main);
+    if(!paint)disk(0,0,R+3,main);
     if(kind===1)plasma(spin,x,y);
     else{
       const shell=star?[[0,light],[.39,main],[.48,shadow],[.75,ink],[1,deep]]:
         [[0,white],[.38,pale],[.67,main],[1,shadow]];
-      disk(0,0,R,gradient(x,y,134,shell));
+      shellWash(R,gradient(x,y,134,shell));
       // Flame bands and starlight fold across the face at different speeds.
       for(let i=0;i<(sun?6:3);i++){
         const points=[],base=spin+i*tau/(sun?6:3);
@@ -576,8 +631,10 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       }
     }
     // Reflections stay near the top of the shell as the interior rolls.
-    crescent(R-2,R-2,3.41+.18*breath,1.32,9,pale);
-    crescent(R-9,R-9,.3-.14*breath,.86,4,light);
+    if(!paint){
+      crescent(R-2,R-2,3.41+.18*breath,1.32,9,pale);
+      crescent(R-9,R-9,.3-.14*breath,.86,4,light);
+    }
     for(let i=0;i<7;i++){
       const a=spin+i*tau/7+.32*sin(t+i);
       const k=clamp(1-er*grain(76*cos(a),76*sin(a)));
@@ -585,9 +642,10 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     }
     const core=(sun?44:star?19:26)+5*sin(2*t+spin)+17*release;
     aura(x,y,core*2.8,light,1.27);
-    disk(x,y,core,white);
+    if(paint)crystal(R,x,y,core,spin);
+    else disk(x,y,core,white);
     if(star){
-      spark(x,y,.23+.14*breath,89,37,white,.94);
+      spark(x,y,.23+.14*breath,89,paint?19:37,white,.94);
       spark(x,y,1.02,64,9,pale);
       starTracks(true,spin);
     }else if(!sun){
@@ -618,7 +676,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     // Slipping boundaries divide the shell into irregular, elastic cells.
     // Adjacent cells sample the same boundary, leaving thin membranes.
     const shell=gradient(-6,-9,141,[[0,white],[.27,pale],[.53,light],[.78,main],[1,shadow]]);
-    disk(0,0,R,shell);
+    shellWash(R,shell);
     const cells=gradient(0,0,128,[[0,light],[.32,shadow],[.69,deep],[1,ink]]);
     const count=[5,7,9][kind],step=tau/count;
     function border(i,u){
@@ -673,12 +731,15 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
     }
     // Broad reflected light follows the rim while the plasma slides
     // underneath. An off-centre core pulls the inner membranes with it.
-    crescent(R-3,R-3,3.24+.24*breath,1.12,7,pale);
-    crescent(R-8,R-8,.2-.23*breath,.75,3,light);
     const core=23+6*sin(2*t+.4)+17*release;
+    if(paint)crystal(R,13*cos(t+spin),13*sin(t+spin),core,spin);
+    else{
+      crescent(R-3,R-3,3.24+.24*breath,1.12,7,pale);
+      crescent(R-8,R-8,.2-.23*breath,.75,3,light);
+    }
     c.save();c.translate(13*cos(t+spin),13*sin(t+spin));
     aura(0,0,87,white,.93);
-    disk(0,0,core,white);
+    if(!paint)disk(0,0,core,white);
     crescent(core+9,core+9,-t,3.83,6,shadow);
     crescent(core+6,core+6,3-t,1.73,5,main);
     c.restore();
@@ -806,6 +867,48 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       poly(left.concat(right.reverse()),color);
     }
   }
+  // Light travels along each fold, measured from its actual tapered lip.
+  // Arm indices swap at the loop join, so only position drives the glints.
+  function silk(samples,lip,side){
+    const edge=[],thread=[],funnel=kind===2;
+    for(let i=0;i<samples.length;i++){
+      const [x,y,dx,dy]=samples[i],u=i/(samples.length-1);
+      const wave=sin((funnel?8:14)*u+(funnel?.039*y:0)+2*t);
+      const gleam=clamp(.4+wave+.24*sin(x*.047+y*.04-t));
+      const k=gleam*(1-.76*er*grain(x*.43,y*.43));
+      const w=.17*k,offset=lip-side*(.66+.13*wave);
+      edge.push([x+lip*dx,y+lip*dy,w*dx,w*dy]);
+      thread.push([x+offset*dx,y+offset*dy,dx*k*.044,dy*k*.044]);
+    }
+    ribbon(edge,[[-.8,.8,paint.gold],[-.3,.26,white]]);
+    ribbon(thread,[[-1,1,pale]]);
+    // Follow a single highlight down the fold instead of jumping between
+    // local maxima when two patches trade brightness.
+    const travel=wrap(phase+.19+(funnel?samples[Math.floor(samples.length/2)][1]/360:0));
+    const index=(.88-.76*travel)*(edge.length-1),i=Math.floor(index);
+    const [x,y,dx,dy]=edge[i].map((a,j)=>a+(edge[i+1][j]-a)*(index-i));
+    const h=sin(PI*travel)*Math.hypot(dx,dy);
+    spark(x,y,-.3,h*2.4,h*.72,white);
+  }
+
+  // Sink successive broken crescents into the throat. A faint lower lip
+  // and the smaller, dimmer last turn give the eye a recessed centre.
+  function throat(r,spin){
+    c.save();c.scale(r,r);
+    disk(0,0,1,gradient(0,0,1,[[0,ink],[.44,ink],[.83,deep],[1,'transparent']]));
+    for(let i=0;i<5;i++){
+      const u=wrap(phase+i/5),k=sin(PI*u);
+      const a=spin+i*2.4+6.1*u,d=1.17-.91*u;
+      const w=.18*k*(1-u*.6);
+      crescent(d,d,a,3.3,w,shadow);
+      crescent(d,d,a+.21,2.56,w*.57,main);
+      crescent(d,d,a+.72,1.37,w*.22,pale);
+    }
+    crescent(1.06,1.06,.23,2.34,.084,paint.gold);
+    crescent(1.05,1.05,.42,1.47,.045,white);
+    c.restore();
+  }
+
   // A crest and its torn-off highlights share a streamline. An arm travels
   // one pitch per cycle, so every detail on it depends on position, not ID.
   function paintedVortex(spin,collapse){
@@ -859,9 +962,10 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         curl.push([...polar(a,r-w*.47+8*k*sin(a+t)),...polar(a,w*.19*height)]);
       }
       ribbon(arm,[[-.87,.6,ink],[-.79,.57,deep],[-.56,.58,shadow],[-.22,.58,main]]);
-      ribbon(crest,[[-.61,.05,light],[-.24,.06,white]]);
+      ribbon(crest,[[-.61,.05,light],[-.24,.06,paint?pale:white]]);
       ribbon(curl,[[-1,1,main],[-.42,.37,light]]);
       ribbon(outside,[[-1,1,main],[.04,.96,pale]]);
+      if(paint)silk(arm,.56,1);
     }
     // Small streaks accelerate inwards. Fade them out before their clock
     // wraps, so a traveller never teleports across the loop boundary.
@@ -884,6 +988,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       }
     }
     if(eye){
+      if(paint)throat(center*.92,spin);
       crescent(center,center,spin+t,4.6,6*extent,pale);
     }else{
       aura(0,0,96*extent,main,1.2);
@@ -913,6 +1018,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       const a=spin+i*1.57+u*5.8,w=27*sin(u*PI)*scale;
       crescent(r,r,a,4.3,w,main);crescent(r,r,a,3.5,w*.38,pale);
     }
+    if(paint)throat(mouth*.59,spin);
     c.restore();
     // Draw from the bottom up so each overhanging lip covers the next.
     // Vertical offsets at the two ends give the helix a visible pitch.
@@ -931,8 +1037,9 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         strand.push([x,y-w*.72-8*scale,0,w*.084]);
       }
       ribbon(fold,[[-.68,.56,deep],[-.7,.29,shadow],[-.71,.07,main],
-        [-.71,-.4,light],[-.7,-.57,white]]);
+        [-.71,-.4,light],[-.7,-.57,paint?pale:white]]);
       ribbon(strand,[[-1,1,light]]);
+      if(paint)silk(fold,-.68,-1);
     }
     for(let j=0;j<13;j++){
       const v=wrap(phase+rand()),r=radius(v)+scale*(23+32*rand())+78*sin(PI*collapse);
@@ -994,6 +1101,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         points.push([...polar(a,r),...polar(a,width)]);
       }
       ribbon(points,[[-.85,.43,color],[-.55,.44,face],[-.33,-.27,shadow],[.12,.46,light],[.32,.47,white]]);
+      if(paint)silk(points,.44,1);
       // Thin split streams peel away and rejoin the outside of each arm.
       for(let j=0;j<3;j++){
         const trail=[];
@@ -1041,6 +1149,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         aura(x,y,47,main,k);spark(x,y,-.36,18*k,4*k,white);
       }
     }
+    if(paint&&kind)throat(eye,spin);
     crescent(eye+6,eye+6,-t,4.3,3,pale);
     if(kind){
       for(let j=0;j<3;j++){
@@ -1068,6 +1177,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
       const u=wrap(phase+i*.25),r=158-120*u;
       crescent(r,r,spin+t+1.6*i,5,9*sin(PI*u),light);
     }
+    if(paint)throat(81,spin);
     c.restore();
     // Paint the receding half of each turn first. Each end narrows
     // into a point where the spiral turns back behind the cone.
@@ -1086,6 +1196,7 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
         }
         ribbon(points,front?[[-.55,1,deep],[-.64,.5,shadow],[-.65,.09,main],[-.67,-.48,pale]]:
           [[-.54,1,ink],[-.57,.43,deep],[-.62,-.35,shadow]]);
+        if(paint&&front)silk(points,-.62,-1);
       }
     }
     if(el){

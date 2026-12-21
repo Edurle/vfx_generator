@@ -58,13 +58,22 @@ module.exports=async function checkScene(page,dir,download,exportAll){
           throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(settings)]);
       }
     }
-    for(const type of [8,10,11])for(const shape of [0,1,2])for(const ink of [false,true]){
+    for(const type of [4,5,8,10,11])for(const shape of [0,1,2])for(const ink of [false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type],sustain:true};
       function render(f,extra){
         FX.draw(c,{...recipe,...extra},f);
         return g.getImageData(0,0,160,160).data;
       }
       const peak=render(5);
+      if(type===4){
+        const shell=render(5,{glow:0});
+        let translucent=0;
+        for(let y=51;y<109;y++)for(let x=51;x<109;x++){
+          const d=Math.hypot(x-80,y-80),alpha=shell[4*(y*160+x)+3];
+          if(d>17&&d<29&&alpha>100&&alpha<220)translucent++;
+        }
+        if(translucent<60)throw Error('Missing transparent orb shell '+[shape,ink]);
+      }
       for(const option of [{erosion:0},{texture:0},{warp:84},{force:18},{seed:17}]){
         if(!difference(peak,render(5,option)))throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(option)]);
       }
@@ -80,10 +89,10 @@ module.exports=async function checkScene(page,dir,download,exportAll){
         throw Error('Fantasy release or random access failed '+[type,shape,ink]);
     }
   });
-  console.log('Fantasy controls, water transparency, releases and 72 fantasy loop joins passed');
+  console.log('Fantasy controls, orb and water transparency, releases and 120 fantasy loop joins passed');
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=c.height=156;
-    for(const type of [0,1,2,3,6,8,9,10,11,14])for(const shape of [0,1,2]){
+    for(const type of [0,1,2,3,4,5,6,8,9,10,11,14])for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],fantasy:true};
       function render(f,extra={}){
         FX.draw(c,{...p,...extra},f);return c.toDataURL();
@@ -102,7 +111,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     return c.toDataURL().split(',')[1];
   });
   assert.ok(await page.isVisible('#art-style'));
-  await page.locator('#library button').nth(4).click();
+  await page.locator('#library button').nth(7).click();
   assert.ok(!await page.isVisible('#art-style'));
   await page.locator('#library button').nth(1).click();
   await page.check('#reverse');
@@ -127,14 +136,11 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     await checkLayout();
     for(let i=0;i<4;i++){
       await page.locator('#cast button').nth(i).click();
-      const third=['ring',null,null,'hit'][i];
-      assert.equal(await page.isVisible('#try-more'),!!third);
-      if(third){
-        await page.click('#try-more');
-        assert.equal(await page.inputValue('#scene-order'),i===0?'back':'front');
-        await download('#save','third-study.json');
-        assert.deepEqual(JSON.parse(read('third-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+third+'.json')));
-      }
+      const third=['ring','vortex-loop','orb-loop','hit'][i];
+      await page.click('#try-more');
+      assert.equal(await page.inputValue('#scene-order'),i===0?'back':'front');
+      await download('#save','third-study.json');
+      assert.deepEqual(JSON.parse(read('third-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+third+'.json')));
       const alternate=['ice','liquid','lightning','explosion'][i];
       await page.click('#try-alt');
       await download('#save','second-study.json');
@@ -169,7 +175,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   await page.click('#compare');
   assert.match(await page.textContent('#compare-effect'),/幻想手绘/);
   await page.click('#compare-apply');
-  for(const id of ['ring','hit','liquid','explosion','ice','lightning',...ids]){
+  for(const id of ['orb-loop','vortex-loop','ring','hit','liquid','explosion','ice','lightning',...ids]){
     const name='fantasy-'+id,file='examples/'+name+'.json';
     await page.click('#reset');await page.setInputFiles('#file',file);
     await page.waitForFunction(()=>document.querySelector('#fantasy').getAttribute('aria-pressed')==='true');
