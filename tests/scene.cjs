@@ -6,6 +6,40 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   await page.reload();
   const read=name=>fs.readFileSync(path.join(dir,name));
   const preview=()=>page.$eval('#preview',c=>c.toDataURL());
+  await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=c.height=160;
+    const g=c.getContext('2d',{willReadFrequently:true});
+    function difference(a,b){
+      let sum=0;
+      for(let i=0;i<a.length;i+=4){
+        sum+=Math.abs(a[i+3]-b[i+3]);
+        for(let k=i;k<i+3;k++)sum+=Math.abs(a[k]*a[i+3]-b[k]*b[i+3])/255;
+      }
+      return sum;
+    }
+    for(const type of [10,11])for(const shape of [0,1,2])for(const ink of [false,true]){
+      const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type],sustain:true};
+      function render(f,extra){
+        FX.draw(c,{...recipe,...extra},f);
+        return g.getImageData(0,0,160,160).data;
+      }
+      const peak=render(5);
+      for(const option of [{erosion:0},{texture:0},{warp:84},{force:18},{seed:17}]){
+        if(!difference(peak,render(5,option)))throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(option)]);
+      }
+      for(const element of [undefined,'ice','fire','volt']){
+        const extra={element,angle:-23,force:89,warp:84};
+        const start=render(0,extra),last=render(19,extra);
+        const step=difference(start,last);
+        if(!step||difference(start,render(19.9999,extra))>step*.06)
+          throw Error('Discontinuous fantasy loop '+[type,shape,ink,element]);
+      }
+      const single={sustain:false};
+      if(!render(15,single).some(v=>v)||render(19,single).some(v=>v)||difference(peak,render(5)))
+        throw Error('Fantasy release or random access failed '+[type,shape,ink]);
+    }
+  });
+  console.log('Wind and fire controls, releases and 48 fantasy loop joins passed');
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=c.height=156;
     for(const type of [1,10,11,14])for(const shape of [0,1,2]){

@@ -63,6 +63,61 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
     }
     c.closePath();c.fillStyle=color;c.fill();
   }
+  // Fuel travels in local +x. A lick peels away from the edge as its
+  // root cools, leaving a tapering pocket of air and a drifting coal.
+  function flameEdges(origin,length,centre,tail,live){
+    if(live<.002)return;
+    const jet=kind===1,column=kind===2;
+    for(let i=0;i<7;i++){
+      const side=i%2?1:-1,q=seed+i*2.4;
+      const age=wrap(tauFrame+.38197*i+.05*seed);
+      const k=sin(PI*age)**.85*live;
+      const u=jet ? .31+.55*age : .035+age*.73;
+      const root=tail+live*u;
+      const d=jet?13+52*u:column?53-22*u:92-65*u;
+      const shift=(d*(.62+.15*cos(q))+26*age)*live;
+      const reach=min((1.13-root)*length,(jet?132:112)*(1+.24*cos(q))*k);
+      const at=v=>{
+        const s=root+reach*v/length;
+        const curl=sin(4*v+q-t)*(.28+v)*(13+19*warp);
+        const y=centre(s)+side*(shift+k*(28*sin(PI*v)+curl));
+        return [origin+length*s,y];
+      };
+      const pressure=v=>k*(13+9*sin(q)**2)*sin(PI*v)**.78*(1.4-v);
+      const line=curve(at,pressure,38);
+      band(line,-1,1,main);band(line,-.65*side,.59*side,light);
+      band(line,-.56*side,-.3*side,pale);
+      if(er>0){
+        const cut=curve(v=>{
+          const [x,y]=at(.08+.88*v);
+          return [x,y+side*k*(16+22*v)];
+        },v=>er*(8+14*age)*k*sin(PI*v)**.66,32);
+        c.save();c.globalCompositeOperation='destination-out';
+        band(cut,-1,1,white);c.restore();
+      }
+    }
+  }
+
+  function cinders(origin,length,centre){
+    const jet=kind===1,rand=stream(125);
+    for(let i=0;i<16;i++){
+      const q=rand()*tau,side=i%2?1:-1;
+      const age=sustain?wrap(tauFrame+rand()):ramp(f,4+rand()*6,15+rand()*4);
+      const lift=sin(PI*age)*rise;
+      const distance=(jet?82:kind===2?80:115)+rand()*42;
+      const at=v=>{
+        const u=.15+age*.83+v*.095;
+        const y=centre(u)*.61+side*(distance*(jet?u:1-u*.44)+
+          (16+warp*20)*sin(8*u+q)+lift*31)-end*u*(jet?68:0);
+        return [origin+length*u,y];
+      };
+      const [x,y]=at(.5);
+      const w=lift*clamp((230-hypot(x,y))/35)*(1.5+rand()*5.5)*(.56+.69*er);
+      const trail=curve(at,v=>w*sin(PI*v)**.8*(.48+v),14);
+      band(trail,-1,1,main);band(trail,-.5,.33,pale);
+    }
+  }
+
   // Separate drawings for the burning mass, its golden face and the
   // white-hot core. All control points bend with the same moving flow.
   function paintedFire(){
@@ -88,6 +143,14 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
       const speed=1+.022*sin(phase)+.008*cos(2*phase+d*.04);
       const rough=grain(75*v+31,51+12*sin(t+v*4));
       const pinch=1+.09*sin(phase)+.078*cos(phase*1.5+d*.031)-.19*er*rough;
+      if(paint){
+        // Delay one side of the crown and pinch the neck of each new tongue.
+        const a=phase+d*.027,neck=sin(1.5*phase+.014*d);
+        const stretch=1+.055*sin(6*v-t+seed)+.022*cos(a);
+        const split=1+.08*sin(a)-(.12+.19*er)*max(0,neck)**3;
+        return [origin+base*u+intact*s*(stretch-1),
+          centre(u)+d*width*pinch*split+intact*v*6*sin(2*a)-(jet?tail*64:0)];
+      }
       return [origin+base*u+intact*s*(speed-1),
         centre(u)+d*width*pinch-(jet?tail*64:0)];
     }
@@ -154,13 +217,23 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
       shape(shell,scarlet);
       shape(shell,main,.95,jet?0:4);
       shape(heart,amber,1.03,2);
-      shape(heart,sun);
-      shape(core,paint?.ivory??'#fffdeb',paint ? .8 : 1);
+      shape(heart,sun,paint ? .79+.075*sin(t*2+seed) : 1);
+      shape(core,paint?.ivory??'#fffdeb',paint ? .68+.12*cos(t*2+seed) : 1);
       // The bright, narrow ridge separates the back of the flame
       // from the leading tongue without another concentric contour.
       const ridge=jet?[[149,-39],[221,-57,236,-104,283,-62],[236,-91,218,-44,149,-39]]:
         [[39,-69],[59,-95,102,-65,153,-79],[119,-55,74,-84,39,-69]];
       shape(ridge,sun);
+      if(paint){
+        flameEdges(origin,base,u=>centre(u)-(jet?tail*64:0),rise*tail,intact);
+        if(jet){
+          // Fork the jet front into two uneven points.
+          const bite=curve(v=>point(246+106*v,19+19*sin(4*v-t+seed)),
+            v=>intact*er*(12+9*cos(2*t+seed))*sin(PI*v)**1.3);
+          c.save();c.globalCompositeOperation='destination-out';
+          band(bite,-1,1,sun);c.restore();
+        }
+      }
       glow(...point(109,0),86*width,amber,.46);
     }
     // Sparse curling embers pull away from alternating sides. Use the
@@ -180,12 +253,14 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
       inkFlame(c,age,x,d,length*lift,-side*w*lift,a,[main,amber,sun,sun]);
       emit(i,jet?x:d,jet?d:-x,angle+side*1.2,68*k);
     }
+    if(paint)cinders(origin,base,centre);
     if(column&&intact>.002){
       const helix=curve(v=>[origin+intact*(26+281*v)+base*tail,
-        width*(131-56*v)*cos(5.3*v+.25*sin(t)+seed)],v=>intact*14*sin(PI*v)**.64);
+        width*(131-56*v)*cos(5.3*v+(paint?t:.25*sin(t))+seed)],
+        v=>intact*(paint?9+7*sin(v*15-2*t):14)*sin(PI*v)**.64);
       band(helix,-1,1,scarlet);band(helix,-.9,.59,amber);band(helix,-.83,-.46,white);
       for(const side of [-1,1]){
-        const ring=curve(v=>[origin+rise*25*cos(PI*v),side*rise*131*sin(PI*v)],v=>intact*8*sin(PI*v));
+        const ring=curve(v=>[origin+rise*25*cos(PI*v),side*rise*131*sin(PI*v)],v=>intact*(paint?5+4*sin(v*12-t):8)*sin(PI*v));
         band(ring,-1,1,main);band(ring,-.58,.41,sun);
       }
     }
@@ -278,6 +353,10 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
       band(tip,-1,1,main);
       band(tip,-.66*side,.34*side,gold);
     }
+    if(paint){
+      flameEdges(origin,length,centre,tail,live);
+      cinders(origin,length,centre);
+    }
     if(jet&&live>0){
       // The bright nozzle streak stretches into the flow, losing its
       // connection to the source as soon as the stream shuts off.
@@ -314,11 +393,98 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
     }
     c.restore();
   }
+  // Brush pressure travels along the stroke. The cutting edge stays intact
+  // while pigment pulls away on the other side, leaving gaps between hairs.
+  function feather(id,at,width,side,back){
+    const phase=seed+id*2.37;
+    const spine=curve(at,width,104),wash=[],rim=[],split=[],silk=[];
+    for(let j=0;j<spine.length;j++){
+      const u=j/104,[x,y,a,b]=spine[j];
+      const nx=side*a,ny=side*b,q=phase+13*u-2*t;
+      const dry=er*grain(96*u+13*id,54+16*sin(q*.5+phase));
+      const nick=max(0,sin(2*q+1.7*cos(q)))**6;
+      const edge=.84+.14*cos(q)-dry*.13;
+      const base=-.82+.21*sin(q)+er*.46*nick+dry*.48;
+      function put(path,d,w){
+        path.push([x+nx*d,y+ny*d,nx*w,ny*w]);
+      }
+      put(wash,edge,edge-base);
+      put(rim,edge+.02,.17*(.76+.45*sin(q))*(1-.7*dry));
+      put(split,base-.15-.5*nick-.28*sin(q),max(0,.19+.17*cos(q)-dry*.42));
+      put(silk,1.36+.51*sin(q*.5),max(0,.074+.1*cos(q)-dry*.15));
+    }
+    c.save();c.globalAlpha*=back ? .32 : .72;
+    band(wash,-1,0,deep);band(wash,-.77,0,main);
+    band(wash,-.43,0,light);band(rim,-1,0,white);
+    band(split,-1,0,light);band(silk,-1,0,pale);
+    c.restore();
+    // A moving glint narrows and vanishes before it reaches the tip.
+    const z=wrap(tauFrame+id*.39);
+    const glint=curve(u=>{
+      const [x,y]=at(.74*z+.26*u);return [x,y];
+    },u=>width(.74*z+.26*u)*.13*sin(PI*u)*sin(PI*z),28);
+    if(!back)band(glint,-1,1,paint.gold);
+  }
+
+  // One long, lifting gust. The lee stream crosses it and peels away.
+  // Cubic handles are displaced together so no corner forms at the crest.
+  function gust(){
+    const phase=seed+t;
+    const lift=23*sin(phase),drift=18*cos(phase);
+    const paths=[
+      [[-207,87],[-95,-22+lift],[74,144+drift],[176,-27+lift]],
+      [[-218,-51],[-55,50+lift],[51,-147+drift],[156,-80+lift]],
+      [[-212,36],[-56,98+lift],[154,14+drift],[194,-97+lift]],
+      [[-146,116],[-48,126+drift],[54,42+lift],[112,64+drift]]
+    ];
+    for(const j of [1,3,0,2]){
+      const q=seed+2.63*j,side=j===1||j===2?-1:1;
+      const [a,b,d,e]=paths[j];
+      const from=.97*end,to=rise;
+      const point=u=>{
+        const v=from+(to-from)*u,s=1-v;
+        const xy=i=>s*s*s*a[i]+3*s*s*v*b[i]+3*s*v*v*d[i]+v*v*v*e[i];
+        const wave=sin(6.5*v-t+q)+.33*cos(12*v-2*t+q);
+        const tip=smooth(v,.57,1);
+        return [xy(0)+(8+8*warp)*wave-16*tip*sin(t+q),
+          xy(1)+(12+18*warp)*wave+side*(9+19*cos(t+q))*tip];
+      };
+      const width=u=>{
+        const v=from+(to-from)*u;
+        const bulge=.77+.29*cos(8*v-t+q)+.13*cos(15*v-2*t+q);
+        return [16,12,28,8][j]*heat*sin(PI*u)**.77*bulge;
+      };
+      feather(j,point,p.ink?width:u=>width(u)*.67,side,j===3);
+      const thread=curve(u=>{
+        const [x,y]=point(.12+.83*u);
+        return [x-14,y+side*(12+21*sin(PI*u)+6*cos(7*u-t+q))*heat];
+      },u=>heat*(j===2?2.9:1.5)*sin(PI*u)**.74);
+      band(thread,-1,1,j===1?paint.gold:pale);
+      const v=wrap(tauFrame+.27*j);
+      glow(...point(.67),85,main,.53*heat);
+      emit(j,...point(.72),side*.53,56*heat);
+      emit(j+4,...point(v),side*.18,47*heat*sin(PI*v));
+      if(p.ink){
+        // A leaf rolls as it crosses the crest. Its arcing path continues
+        // beyond the strand instead of sticking to the stroke's outline.
+        const [x,y]=point(v),turn=q+9*v;
+        const size=(14+6*cos(q))*sin(PI*v)*heat*clamp((233-hypot(x,y))/34);
+        c.save();c.translate(x,y+side*heat*(24+29*sin(6*v+q)));
+        c.rotate(.63*cos(turn)-.25);c.scale(size,size*cos(turn));
+        c.beginPath();c.moveTo(-1,0);c.quadraticCurveTo(-.1,-.8,1,-.14);
+        c.quadraticCurveTo(.2,.74,-1,0);c.fillStyle=main;c.fill();
+        poly([[-1,0],[-.12,-.37],[1,-.14],[.2,-.11]],j%2?pale:paint.gold);
+        c.restore();
+      }
+    }
+  }
+
   // Keep one continuous cutting edge. Only the trailing side breaks up,
   // with a second, thinner strand lifting off as the air accelerates.
   function windStroke(id,at,width,side=1,back=false){
     const q=id*4.9+seed;
-    const line=curve(at,paint ? u=>.69*width(u) : width,100);
+    if(paint)return feather(id,at,width,side,back);
+    const line=curve(at,width,100);
     const face=[],slip=[];
     line.forEach(([x,y,nx,ny],j)=>{
       const u=j/100;
@@ -332,11 +498,10 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
     });
     c.save();
     if(back)c.globalAlpha*=.47;
-    if(paint)c.globalAlpha*=.8;
     band(face,-1.15,1,deep);
     band(face,-.8,1,main);
     band(face,-.29,.94,light);
-    band(face,paint ? .68 : .34,.97,white);
+    band(face,.34,.97,white);
     band(slip,-1,1,pale);
     c.restore();
   }
@@ -372,6 +537,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
           if(i===1)glow(x,y,89,main,.72*life);
         }
       }
+    }else if(paint&&!twister){
+      gust();
     }else if(!twister){
       // The stream and the coil share a horizontal tangent at the join.
       // In a single gust the leading point draws the curl, then the tail
@@ -428,15 +595,21 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
         }
       }
       for(let i=0;i<2;i++){
-        const top=curve(u=>helix((.98-.077*i)*rise,seed+2*t+i*PI+4.94*u),
-          u=>heat*(i?8:15)*taper(u),80);
-        band(top,-1,1,main);band(top,-.35,.72,white);
+        const turn=paint?3.6+.5*sin(t+i):4.94;
+        const at=u=>helix((.98-.077*i)*rise,seed+2*t+i*PI+turn*u);
+        if(paint){
+          // Each rim opens at a different angle as the vortex sheds air.
+          feather(12+i,at,u=>heat*(i?9:18)*taper(u),-1,false);
+        }else{
+          const top=curve(at,u=>heat*(i?8:15)*taper(u),80);
+          band(top,-1,1,main);band(top,-.35,.72,white);
+        }
         const root=curve(u=>{
           const a=3.81*u+2*t+i*PI,h=u*u*.15*rise;
           const r=12+(1-u)**2*(67+17*i);
           return [foot(h)+r*cos(a),175-318*h+.19*r*sin(a)];
         },u=>heat*(1-end)*9*taper(u));
-        band(root,-1,1,main);band(root,-.51,.22,white);
+        band(root,-1,1,main);band(root,-.51,.22,paint?pale:white);
       }
     }
     // The two faces of each leaf exchange the light as it rolls over.
@@ -465,6 +638,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
     // against its leading side and stays thin on tight turns.
     function sweep(id,at,width,k,bright=true){
       const q=id*13+seed;
+      if(paint)return feather(id,at,u=>heat*k*width(u),-1,!bright);
       const line=curve(at,u=>{
         const holes=grain(u*97+id*7,56+15*cos(t-5*u));
         const breeze=1+.13*sin(19*u-2*t+q)+.09*cos(27*u-3*t-q);
@@ -505,6 +679,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
         }
         glow(...at(.46),89*heat,main,.48*pulse);
       }
+    }else if(kind===1&&paint){
+      gust();
     }else if(kind===1){
       // Broad streams bend past one another. Their leading ends roll
       // back into vortices of opposite handedness.
