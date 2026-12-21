@@ -220,7 +220,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
     grid.layers(colors,heated?heatCuts:[.24,.45,.61,.8]);
   }
   function smoke(){
-    const tones=[tint(26,26,.53),tint(21,39,.59),tint(13,55,.77),main,tint(-9,96,.61)];
+    const tones=paint?[paint.shadow,paint.dark,main,paint.face,paint.light]:
+      [tint(26,26,.53),tint(21,39,.59),tint(13,55,.77),main,tint(-9,96,.61)];
     const grid=kind===2?null:celField(c),bead=grid?.bead;
     const holes=[],tips=[],caps=[];
     const dust=kind===0;
@@ -238,7 +239,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
       const size=r*alive(u)*(1-er*.72*rough*smooth(.49,.9,u));
       if(size<.25)return;
       bead(x,y,size,1.08,tilt);
-      caps.push([x,y,size,tilt,q]);
+      caps.push([x,y,size,tilt,q,u,side]);
       for(let j=0;j<6;j++){
         const a=j*tau/6+tilt+side*u*2.3+.24*sin(q+j);
         const roll=.5+.13*sin(q+4*j);
@@ -281,6 +282,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
       }
       const width=u=>(24+14*sin(u*14+seed-2*t))*(1-er*.79*grain(112*u,51))*last;
       ribbon(v=>at(start+(end-start)*v),width,1);
+      if(paint)fray(v=>at(start+(end-start)*v),lift*last);
       for(let i=0;i<6;i++){
         const side=i%2?1:-1;
         const v=sustain?wrap(phase+i*.382):ramp(i*1.4-1,13+i);
@@ -322,7 +324,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
     }else wisps();
     for(const h of holes)bead(...h,true);
     if(grid)cloudLight(grid,tones);
-    for(const [x,y,size,tilt,q] of caps.reverse()){
+    for(const [x,y,size,tilt,q,u,side] of caps.reverse()){
       c.save();c.translate(x,y);c.rotate(tilt*.81+.22*sin(q));c.scale(size,size);
       const k=.21*sin(q),h=.18*cos(q+.3*seed);
       c.beginPath();c.moveTo(-.92,.34);
@@ -344,6 +346,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
       c.quadraticCurveTo(-.71,-.19,-.87,.06);fill(tones[3]);
       sweep(.03,-.44,.42,.34,3.38,1.94,.087,tones[4]);
       c.restore();
+      if(paint)rollOver(x,y,size,q,u,side);
     }
     if(el)for(const args of tips)el.emit(...args);
     if(dust){
@@ -414,8 +417,78 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
     polygon(left.concat(right.reverse()),colors[0]);
     polygon(left.concat(middle.reverse()),colors[1]);
   }
+  // A crest tumbles over the darker underside of its own packet. A small
+  // lobe peels off and continues rising as the parent loses density.
+  function rollOver(x,y,r,q,u,side){
+    const roll=sin(q),lift=smooth(.29,.92,u),turn=side*.77+.23*cos(q);
+    const spread=r*(.64+.23*roll);
+    const ox=x+turn*spread,oy=y-r*(.47+.18*cos(q));
+    const size=r*(.36+.13*cos(q+.82));
+    c.save();c.globalAlpha*=.84;
+    billow(ox,oy,size*1.17,size,.24*turn,q+1.2,[paint.dark,main,paint.face,paint.light]);
+    curlLine(v=>{
+      const a=-1.08+v*4.63+.46*roll,d=size*(1.18-.92*v);
+      return [ox+turn*d*cos(a),oy+d*sin(a)];
+    },v=>size*.24*(1-v*.58),[main,paint.face]);
+    c.globalAlpha*=lift*er;
+    const w=size*(.86+.44*roll);
+    billow(ox+turn*r*lift,oy-r*lift,w,w*.78,-.45*turn,q,[paint.dark,main,paint.face,paint.light]);
+    c.restore();
+  }
+
+  // Individual filaments leave the rising stream, hook back into it and
+  // disappear before the age wraps. All offsets follow the same bend.
+  function fray(at,strength){
+    const rand=stream(83);
+    for(let i=0;i<6;i++){
+      const u=sustain?wrap(phase+rand()):ramp(i*.63,13+i*.65);
+      const side=i%2?1:-1,q=seed+u*5+i*2.41;
+      const k=strength*sin(PI*u);
+      const spread=(15+rand()*36)*k;
+      const [x,y]=at(.14+.74*u);
+      const curl=v=>{
+        const a=v*(3.2+.89*sin(q))+.41*cos(q),r=spread*(1-.87*v);
+        return [x+side*(spread-r*cos(a)),y-r*sin(a)-spread*v*2.26];
+      };
+      const width=(4+rand()*9)*k*(.32+.68*er);
+      c.save();c.globalAlpha*=k*.78;
+      curlLine(curl,v=>width*(1-v*.75),[main,paint.light]);
+      c.restore();
+    }
+  }
+
+  // The grit moves ahead of the curling dust and falls back to the floor.
+  function grit(){
+    const rand=stream(84);
+    for(let i=0;i<38;i++){
+      const u=sustain?wrap(phase+rand()):ramp(rand()*6,11+rand()*8);
+      const side=i%2?1:-1,h=28+rand()*101;
+      const x=side*(9+(123+rand()*93)*(1-(1-u)**2)),y=67-4*u*(1-u)*h;
+      const w=(1.4+rand()*5)*sin(PI*u)*er;
+      if(w<.1)continue;
+      c.save();c.translate(x,y);c.rotate(side*(u*3.8-1.25));
+      polygon([[-2*w,0],[w*.52,-w],[w,.15*w],[0,w]],paint.dark);
+      polygon([[-2*w,0],[w*.52,-w],[w,.15*w]],paint.light);
+      c.restore();
+    }
+  }
+
+  // Apply opacity once to the finished plume. Overlapping paint layers
+  // then thin out together without exposing their construction edges.
+  function disperse(){
+    const dust=kind===0;
+    const density=dust?c.createLinearGradient(0,94,0,-115):c.createLinearGradient(0,185,0,-216);
+    density.addColorStop(0,'#fff8');density.addColorStop(.24,'#ffff');
+    density.addColorStop(.53,'#fffd');density.addColorStop(.81,'#fff7');density.addColorStop(1,'#fff0');
+    c.save();c.globalCompositeOperation='destination-in';
+    c.globalAlpha=(kind===2?.83:.97)*(sustain?1:1-.82*smooth(10,19));
+    c.fillStyle=density;c.fillRect(-512,-512,1024,1024);
+    c.restore();
+  }
+
   function paintedSmoke(){
-    const tones=[tint(25,29,.56),tint(16,48,.74),main,tint(-9,95,.66)];
+    const tones=paint?[paint.shadow,paint.dark,main,paint.light]:
+      [tint(25,29,.56),tint(16,48,.74),main,tint(-9,95,.66)];
     const dust=kind===0,thin=kind===2;
     const tail=sustain?0:smooth(6,19),head=sustain?1:ease((f+.68)/10);
     const size=sustain?1:smooth(-1,4)*(1-smooth(12,19));
@@ -434,7 +507,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
         }
       }
       const width=v=>size*(thin?17:34)*(1+.4*sin(12*v+seed-t))*(1-er*.56*grain(92*v,28));
-      curlLine(at,width,[tones[1],tones[2]]);
+      curlLine(at,width,paint&&thin?[main,paint.face]:[tones[1],tones[2]]);
+      if(paint&&thin)fray(at,size);
     }
     // In a loop, age slots change places at the seam. All appearance
     // parameters must depend on material age, never the slot index.
@@ -457,6 +531,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
           billow(x,y,flip*radius*(dust?1.25:1.07),radius,angle,q,tones);
           const a=q+1.3*sin(q),r=radius*(.48+.16*cos(q));
           billow(x+cos(a)*radius*.84,y+sin(a)*radius*.87,-flip*r,r,.33*dir,q+2,tones);
+          if(paint)rollOver(x,y,radius,q,u,dir);
         }
         // The free edge draws a hook and thins out as it peels away.
         const hook=v=>{
@@ -466,7 +541,7 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
           if(thin)return [x+spread*cos(q)-d*sin(a)*sin(q),y+spread*sin(q)+d*sin(a)*cos(q)-v*radius*.96];
           return [x+dir*spread,y-d*sin(a)-v*radius*.58];
         };
-        if(thin)curlLine(hook,v=>radius*.33*(1-v*.84),[tones[2],tones[3]]);
+        if(thin)curlLine(hook,v=>radius*(paint?.16:.33)*(1-v*.84),[tones[2],tones[3]]);
         else if(u>.32)curlLine(hook,v=>radius*.13*smooth(.32,.8,u)*(1-v*.71),[tones[2],tones[3]]);
         if(el)el.emit(30+side,x+radius*dir*.61,y-radius*.6,angle-1.5,radius*1.32);
         if(!thin){
@@ -708,4 +783,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
   else if(p.ink)paintedExplosion();
   else if(p.type===6)explosion();
   else smoke();
+  if(paint&&p.type===7){
+    if(kind===0)grit();
+    disperse();
+  }
 }

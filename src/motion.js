@@ -761,11 +761,57 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
       spark(x,y,a,size,size*(i%4?.085:.32),i%3?main:white);
     }
   }
+  // Shed material at fixed points of flight. Once detached, a sliver
+  // follows the local tangent instead of turning with the projectile.
+  function slipstream(path,clock,j){
+    if(!er)return;
+    const rand=stream(216+j),wide=kind===0,count=kind===2?14:27;
+    for(let i=0;i<count;i++){
+      const q=(i+rand())*.96/count,side=i%2?1:-1;
+      const age=ramp(clock-q,0,.27+rand()*.39);
+      const length=(wide?52:37)*(.63+.87*rand()),spread=(wide?78:kind===1?51:34)*(.55+.7*rand());
+      if(age<=0||age>=1)continue;
+      const [x,y]=path(q),[X,Y]=path(q+.001),a=atan2(Y-y,X-x);
+      const k=sin(PI*age)**.73*er*(1.39-.69*grain(q*139,side*23));
+      const h=side*spread*(.34+.85*age),l=length*k*(1.42-age);
+      const w=k*(wide?10:6)*(1-.8*age);
+      c.save();c.translate(x,y);c.rotate(a);c.translate(-length*age,h);
+      c.rotate(side*(.14+.29*age+warp*.23*sin(8*q+j)));
+      poly([[-l,0],[-.2*l,-w],[.37*l,-.12*w],[.18*l,.17*w],[.56*l,0],[-.15*l,.78*w]],main);
+      poly([[-.75*l,0],[-.17*l,-.62*w],[.33*l,0],[-.16*l,.2*w]],age<.48?white:paint.gold);
+      c.restore();
+    }
+  }
+
+  // The point of maximum pressure stays just in front of the nose.
+  // Stretch the lip sideways as the incoming velocity is lost on impact.
+  function bow(nose,r,hit){
+    const squash=smooth(hit,0,1.3);
+    for(const side of [-1,1]){
+      const line=curve(v=>{
+        const a=v*1.94;
+        const x=nose+9-r*(kind===1?3.3*v:1.13*(1-cos(a)));
+        return [x,side*r*(1+1.11*squash)*(sin(a)+.26*v)];
+      },v=>r*.087*sin(PI*v)**.74*(1.28-v*.76));
+      band(line,-1.44,1.44,paint.shadow);
+      band(line,-1,1,paint.gold);
+      band(line,-.62,.24,white);
+    }
+    spark(nose-3,0,0,r*.54,r*.11,white);
+  }
+
+  // Tears open at the trailing end and travel with the fading wake.
+  function tornWake(v,q,hit){
+    const scar=grain(q*167,33+16*sin(9*q-t));
+    const cut=er*(1-smooth(v,.24,.92))*(1.4+smooth(hit,0,3));
+    return 1-clamp(cut*(scar+.36*cos(43*q-2*t)));
+  }
+
   function paintedMissile(){
     const fireball=kind===0,lance=kind===1,seeking=kind===2;
-    const rim=tint(-34,48),amber=tint(8,60);
+    const rim=paint?.shadow??tint(-34,48),amber=paint?.gold??tint(8,60);
     const duration=fireball?12:lance?10.7:11;
-    const start=seeking?-139:-142,target=fireball?182:lance?169:154;
+    const start=paint?-183:seeking?-139:-142,target=fireball?182:lance?169:154;
     const progress=v=>v*(1+(lance?.57:fireball?.38:.21)*(1-v));
 
     // The bullet leaves pressure waves behind at two fixed crossings.
@@ -780,7 +826,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
           const a=(v-.5)*PI;
           return [x+side*r*.32*cos(a),r*sin(a)];
         },v=>sin(PI*v)**.7*k*(side>0?9:4));
-        band(ring,-1,1,main);band(ring,-.54,.42,white);
+        band(ring,-1,1,paint&&side<0?deep:main);
+        band(ring,-.54,.42,paint&&side<0?light:white);
         const echo=ring.map(([X,Y,nx,ny])=>[X-13*k,Y*1.08,nx*.21,ny*.21]);
         band(echo,-1,1,light);
       }
@@ -791,7 +838,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
       if(fireball){
         // The leading edge stays round. Two flickering cuts in its wake
         // carry the shape of the fireball back into the flame.
-        for(const [scale,color] of [[1.08,rim],[1,main],[.83,amber],[.67,light],[.54,white]]){
+        const coats=paint?[[.83,light],[.67,amber],[.41,white]]:[[.83,amber],[.67,light],[.54,white]];
+        for(const [scale,color] of [[1.08,rim],[1,main],...coats]){
           const flick=14*sin(3*t+seed+scale*4);
           c.save();c.scale(scale,scale);
           c.beginPath();c.moveTo(59,0);
@@ -897,7 +945,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
         const wake=curve(path,v=>{
           const q=tail+(u-tail)*v;
           const chip=er*grain(157*q+31*j,37+13*sin(6*q-t));
-          const taper=1-smooth(v,lance?.62:.81,1);
+          const taper=(1-smooth(v,lance?.62:.81,1))*(paint?tornWake(v,q,hit):1);
           return width*trail*v**.71*taper*(1-.83*chip*(1-v))*(1+.13*sin(26*q-3*t));
         },80);
         for(const side of [-1,1]){
@@ -914,14 +962,15 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
               return [px-sin(a)*d,py+cos(a)*d];
             },z=>{
               const cut=clamp(er*grain(127*z,43*side+17*i));
-              return trail*(fireball?17:4)*sin(PI*z)**.74*(1-cut*.86);
+              const intact=paint?tornWake(z,tail+(u-tail)*z,hit):1;
+              return trail*(fireball?17:4)*sin(PI*z)**.74*(1-cut*.86)*intact;
             });
             band(strand,-1.3,1.3,rim);band(strand,-.9,.96,main);
             band(strand,-.47,.41,light);
           }
         }
         band(wake,-1.1,1.1,rim);band(wake,-.94,.94,main);
-        band(wake,-.64,.7,light);band(wake,-.32,.27,white);
+        band(wake,-.64,.7,light);band(wake,-.32,.27,paint?paint.gold:white);
         const rand=stream(93+j);
         for(let i=0;i<(seeking?9:22);i++){
           const q=rand(),life=ramp(u-q,0,.49);
@@ -931,11 +980,14 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
           spark(px-h*sin(a),py+h*cos(a),a,w*(3+rand()*4),w,i%3?main:pale);
         }
       }
+      if(paint)slipstream(at,age/duration,j);
       if(charge>.001){
         // Anchor the nose to the trajectory even during the impact squash.
         const nose=(fireball?59:seeking?35:0)*charge;
         const cx=x-nose*cos(heading),cy=y-nose*sin(heading);
-        c.save();c.translate(cx,cy);c.rotate(heading);head(charge,j);c.restore();
+        c.save();c.translate(cx,cy);c.rotate(heading);head(charge,j);
+        if(paint)bow(fireball?59:seeking?35:0,fireball?61:seeking?29:24,hit);
+        c.restore();
         for(let i=0;i<5;i++){
           const a=heading+PI+.66*(i-2);
           const r=(seeking?23:45)*charge;
@@ -947,7 +999,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
   }
   function missile(){
     const orb=kind===0,seeking=kind===2;
-    const rand=stream(54),tip=tint(13,69),rim=tint(-38,50);
+    const rand=stream(54),tip=paint?.gold??tint(13,69),rim=paint?.shadow??tint(-38,50);
     const count=seeking?3:1;
     // The head and every trail sample use the same flight function.
     // A delayed second pair takes different arcs to the same target.
@@ -964,7 +1016,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
         const x=x0+(x1-x0)*v;
         const y=seeking?((j===0?80:j===1?-64:14)*(1-v)-lift*sin(PI*v)*(j?1:sin(PI*v*1.52))):
           (orb?-38:4)*sin(PI*v);
-        return [x,y+flow(46*v,29*j)*22*sin(PI*v)];
+        const bend=paint?warp*(noise('17_NR',46*v+34*seed,29*j)-.5):flow(46*v,29*j);
+        return [x,y+bend*22*sin(PI*v)];
       }
       const [x,y]=path(u),[X,Y]=path(u-.001);
       const heading=atan2(y-Y,x-X);
@@ -987,7 +1040,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
             const q=from+span*v;
             const holes=er*grain(q*129+m*23,40+sin(t+v*6)*17);
             const profile=m?sin(v*PI)**.85:v**.72;
-            return fade*profile*length*(m?.26:1)*max(0,1+.17*sin(q*31-t*3+m)-holes*(1.1-v*.76));
+            const intact=paint?tornWake(v,q,hit):1;
+            return fade*profile*length*(m?.26:1)*max(0,1+.17*sin(q*31-t*3+m)-holes*(1.1-v*.76))*intact;
           });
           band(trail,-1.28,1.28,deep);band(trail,-1.14,1.14,rim);band(trail,-.83,.83,main);
           band(trail,-.65,.63,light);
@@ -1000,6 +1054,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
           spark(px,py+offset,heading*.32+offset*.003,size*(9+rand()*24),size*2.9,i%3?main:white);
         }
       }
+      if(paint)slipstream(path,clock,j);
       if(k>.01){
         c.save();c.translate(x,y);c.rotate(heading);c.scale(k,k);
         if(orb||seeking){
@@ -1039,6 +1094,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
           spark(-10,0,PI/2,63,5,white);
           glow(0,0,112,main,.95);
         }
+        if(paint)bow(orb?54:seeking?31:85,orb?55:seeking?32:25,hit);
         c.restore();
         for(let i=0;i<5;i++){
           const a=heading+.96+i*1.09;

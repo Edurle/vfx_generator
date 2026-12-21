@@ -3,25 +3,31 @@
 function createScene({$,view,pressed,progress,toast,toggle,onTry}){
   const mode=$('#character-mode'),canvas=$('#scene'),tools=$('#scene-tools');
   const order=$('#scene-order'),size=$('#scene-size'),light=$('#relight');
-  const file=$('#actor-file'),suggest=$('#try-look'),cast=$('#cast');
-  const alternate=$('#try-alt'),more=$('#try-more');
+  const file=$('#actor-file'),cast=$('#cast');
+  const looks=[...document.querySelectorAll('.looks button')];
   const examples=[
-    {name:'魔女',crop:[74,175,570,1194],face:[364,363],
-     recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back'],
-     extra:{recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']},
-     more:{recipe:{type:0,shape:1,color:'#a073cf',ink:true},layout:[0,0,87,0,.015,104,'back']}},
-    {name:'游侠',crop:[716,136,458,1241],face:[939,301],
-     recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front'],
-     extra:{recipe:{type:8,shape:2,color:'#39b8cf',ink:true},layout:[-.084,0,89,.056,.17,88,'front']},
-     more:{recipe:{type:5,shape:1,color:'#38ac94',ink:true},layout:[-.145,0,87,.166,.015,67,'front']}},
-    {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],
-     recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front'],
-     extra:{recipe:{type:3,shape:1,angle:14,color:'#9762da',ink:true},layout:[-.12,0,89,.08,-.16,67,'front']},
-     more:{recipe:{type:4,shape:0,color:'#e49a3c',ink:true},layout:[-.085,0,89,.173,-.045,41,'front']}},
-    {name:'战士',crop:[1848,113,643,1257],face:[2114,251],
-     recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front'],
-     extra:{recipe:{type:6,shape:1,color:'#ef592a',ink:true},layout:[-.056,0,87,.05,.01,108,'back']},
-     more:{recipe:{type:2,shape:0,color:'#dd5831',ink:true},layout:[-.084,0,87,.055,.128,60,'front']}}
+    {name:'魔女',crop:[74,175,570,1194],face:[364,363],looks:[
+       {recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back']},
+       {recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']},
+       {recipe:{type:0,shape:1,color:'#a073cf',ink:true},layout:[0,0,87,0,.015,104,'back']},
+       {recipe:{type:12,shape:2,color:'#a468d7',ink:true},layout:[-.22,0,87,.155,-.03,69,'front']}
+     ]},
+    {name:'游侠',crop:[716,136,458,1241],face:[939,301],looks:[
+       {recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front']},
+       {recipe:{type:8,shape:2,color:'#39b8cf',ink:true},layout:[-.084,0,89,.056,.17,88,'front']},
+       {recipe:{type:5,shape:1,color:'#38ac94',ink:true},layout:[-.145,0,87,.166,.015,67,'front']}
+     ]},
+    {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],looks:[
+       {recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front']},
+       {recipe:{type:3,shape:1,angle:14,color:'#9762da',ink:true},layout:[-.12,0,89,.08,-.16,67,'front']},
+       {recipe:{type:4,shape:0,color:'#e49a3c',ink:true},layout:[-.085,0,89,.173,-.045,41,'front']}
+     ]},
+    {name:'战士',crop:[1848,113,643,1257],face:[2114,251],looks:[
+       {recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front']},
+       {recipe:{type:6,shape:1,color:'#ef592a',ink:true},layout:[-.056,0,87,.05,.01,108,'back']},
+       {recipe:{type:2,shape:0,color:'#dd5831',ink:true},layout:[-.084,0,87,.055,.128,60,'front']},
+       {recipe:{type:7,shape:0,color:'#c59571',ink:true},layout:[0,0,84,0,.294,95,'front']}
+     ]}
   ];
   const actor={},fx={},glow=document.createElement('canvas');
   glow.width=glow.height=144;
@@ -99,12 +105,11 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
   function choose(person){
     hero=person;
     for(const button of cast.children)pressed(button,button===person.button);
-    suggest.hidden=!person.recipe;
-    if(person.recipe)$('#try-look span').textContent='试搭'+FX.names[person.recipe.type];
-    for(const [button,look] of [[alternate,person.extra],[more,person.more]]){
+    looks.forEach((button,i)=>{
+      const look=person.looks?.[i];
       button.hidden=!look;
-      if(look)button.textContent='试搭'+FX.names[look.recipe.type];
-    }
+      if(look)button.querySelector('span').textContent='试搭'+FX.names[look.recipe.type];
+    });
     draw();
   }
   function portrait(person){
@@ -133,10 +138,12 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     if(active&&!requested)loadLocal();
     resize();
   };
-  function tryLook(look){place(look.layout);onTry(look.recipe)}
-  suggest.onclick=()=>tryLook(hero);
-  alternate.onclick=()=>tryLook(hero.extra);
-  more.onclick=()=>tryLook(hero.more);
+  looks.forEach((button,i)=>{
+    button.onclick=()=>{
+      const look=hero.looks[i];
+      place(look.layout);onTry(look.recipe);
+    };
+  });
   $('#import-actor').onclick=()=>file.click();
   file.onchange=async()=>{
     const png=file.files[0];if(!png)return;
