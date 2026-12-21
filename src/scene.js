@@ -4,11 +4,12 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
   const mode=$('#character-mode'),canvas=$('#scene'),tools=$('#scene-tools');
   const order=$('#scene-order'),size=$('#scene-size'),light=$('#relight');
   const file=$('#actor-file'),suggest=$('#try-look'),cast=$('#cast');
-  const alternate=$('#try-alt');
+  const alternate=$('#try-alt'),more=$('#try-more');
   const examples=[
     {name:'魔女',crop:[74,175,570,1194],face:[364,363],
      recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back'],
-     extra:{recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']}},
+     extra:{recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']},
+     more:{recipe:{type:0,shape:1,color:'#a073cf',ink:true},layout:[0,0,87,0,.015,104,'back']}},
     {name:'游侠',crop:[716,136,458,1241],face:[939,301],
      recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front'],
      extra:{recipe:{type:8,shape:2,color:'#39b8cf',ink:true},layout:[-.084,0,89,.056,.17,88,'front']}},
@@ -17,7 +18,8 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
      extra:{recipe:{type:3,shape:1,angle:14,color:'#9762da',ink:true},layout:[-.12,0,89,.08,-.16,67,'front']}},
     {name:'战士',crop:[1848,113,643,1257],face:[2114,251],
      recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front'],
-     extra:{recipe:{type:6,shape:1,color:'#ef592a',ink:true},layout:[-.056,0,87,.05,.01,108,'back']}}
+     extra:{recipe:{type:6,shape:1,color:'#ef592a',ink:true},layout:[-.056,0,87,.05,.01,108,'back']},
+     more:{recipe:{type:2,shape:0,color:'#dd5831',ink:true},layout:[-.084,0,87,.055,.128,60,'front']}}
   ];
   const actor={},fx={},glow=document.createElement('canvas');
   glow.width=glow.height=144;
@@ -97,8 +99,10 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     for(const button of cast.children)pressed(button,button===person.button);
     suggest.hidden=!person.recipe;
     if(person.recipe)$('#try-look span').textContent='试搭'+FX.names[person.recipe.type];
-    alternate.hidden=!person.extra;
-    if(person.extra)alternate.textContent='试搭'+FX.names[person.extra.recipe.type];
+    for(const [button,look] of [[alternate,person.extra],[more,person.more]]){
+      button.hidden=!look;
+      if(look)button.textContent='试搭'+FX.names[look.recipe.type];
+    }
     draw();
   }
   function portrait(person){
@@ -130,6 +134,7 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
   function tryLook(look){place(look.layout);onTry(look.recipe)}
   suggest.onclick=()=>tryLook(hero);
   alternate.onclick=()=>tryLook(hero.extra);
+  more.onclick=()=>tryLook(hero.more);
   $('#import-actor').onclick=()=>file.click();
   file.onchange=async()=>{
     const png=file.files[0];if(!png)return;

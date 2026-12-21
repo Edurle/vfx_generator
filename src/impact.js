@@ -1,6 +1,6 @@
 // Shared drawing tools for angular cel effects. The two choreographies below
 // use different clocks and independent, seeded tracks for each piece of ink.
-function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
+function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el,paint}) {
   const {PI,cos,sin,abs,pow}=Math, tau=2*PI;
   const ramp=(a,b,x=f)=>clamp((x-a)/(b-a));
   const smooth=(a,b,x=f)=>{const t=ramp(a,b,x);return t*t*(3-2*t)};
@@ -16,8 +16,9 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
   const hue=delta===0?0:60*(hi===r?(g-b)/delta:hi===g?2+(b-r)/delta:4+(r-g)/delta);
   const sign=hue>140&&hue<230?-1:1;
   const tint=(offset,l)=>'hsl('+(hue+sign*offset)+', '+Math.min(100,delta*200)+'%, '+l+'%)';
-  const ink=tint(-25,14),dark=tint(-21,32),edge=tint(-14,50),main=p.color;
-  const hot=tint(20,66),pale=tint(24,88),white='#fff';
+  const ink=paint?.ink??tint(-25,14),dark=paint?.shadow??tint(-21,32);
+  const edge=paint?.dark??tint(-14,50),main=paint?.body??p.color;
+  const hot=paint?.face??tint(20,66),pale=paint?.light??tint(24,88),white=paint?.ivory??'#fff';
   const gradient=(brush,colors)=>{
     colors.forEach((color,i)=>brush.addColorStop(i/(colors.length-1),color));return brush;
   };
@@ -79,6 +80,65 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
     polygon(outer.concat(inner.reverse()),color);
   }
 
+  // A stroke is pulled from its heel towards its point. Let the heel
+  // catch up after contact, starting the second cut a frame later.
+  function strikeTrails(scale){
+    const cross=p.shape===0,pierce=p.shape===1;
+    const rnd=stream(101);
+    ctx.save();ctx.scale(scale,scale);
+    for(let i=0;i<(cross?4:pierce?3:7);i++){
+      const delay=cross?i%2:pierce?i*.42:rnd()*1.5;
+      const t=ramp(1+delay,10+delay);
+      const a=(cross?i*PI/2:pierce?0:i*tau/7)+(rnd()-.5)*(pierce?.07:cross?.14:.32)*warp;
+      const bend=(rnd()-.5)*warp*34;
+      const tip=38+(177+rnd()*29)*(1-(1-t)**4);
+      const start=pierce?-220:8;
+      const heel=start+(tip-start)*smooth(.28,1,t);
+      const h=(cross?16:pierce?12:22)*sin(PI*t)*(.71+.42*rnd());
+      if(h<.1)continue;
+      ctx.save();ctx.rotate(a);ctx.translate(heel,pierce?(i-1)*19:0);
+      const L=tip-heel;
+      for(const [k,col] of [[1.22,dark],[1,line(0,0,L,0,edge,main,hot)],[.48,paint.gold]]){
+        const w=h*k;
+        ctx.beginPath();ctx.moveTo(0,0);
+        ctx.quadraticCurveTo(.24*L,bend-w*1.8,.64*L,-w);
+        ctx.lineTo(.48*L,-w*.46);ctx.lineTo(L,0);
+        ctx.lineTo(.33*L,w*.55);ctx.lineTo(.39*L,w*.12);
+        ctx.quadraticCurveTo(.13*L,bend+w,0,0);fill(col);
+      }
+      polygon([[.32*L,-1.48*h],[.73*L,-1.23*h],[L,-h],[.69*L,-.98*h]],pale);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Fractured facets tumble independently of the faster, straight sparks.
+  // Undo both rotations for gravity so that chips always sink on screen.
+  function splinters(heading,scale){
+    if(!erosion)return;
+    const rnd=stream(102),heavy=p.shape===2,pierce=p.shape===1;
+    const down=heading+p.angle*PI/180;
+    ctx.save();ctx.scale(scale,scale);
+    for(let i=0;i<(heavy?21:14);i++){
+      const a=(heavy?i*tau/21:pierce?(i%4===0?PI:0):i*PI/2)+(rnd()-.5)*(heavy?.46:1.38);
+      const t=ramp(2.5+4*rnd(),12+7*rnd());
+      const r=36+(80+98*rnd())*(1-(1-t)**2);
+      const fall=(heavy?115:64)*t*t;
+      const spin=(rnd()-.5)*6*t;
+      const k=erosion*(.64+texture(i*39,18))*smooth(0,.15,t)*(1-smooth(.42,1,t));
+      const h=(heavy?18:11)*(.35+rnd())*k;
+      if(h<.2)continue;
+      ctx.save();ctx.translate(r*cos(a)+fall*sin(down),r*sin(a)+fall*cos(down));
+      ctx.rotate(a+spin);ctx.scale(h*(2.7-1.5*t),h);
+      polygon([[-1,.1],[.34,-1],[.84,-.44],[.58,.52],[-.34,.73]],ink);
+      polygon([[-.97,.09],[.34,-1],[.79,-.43],[.2,.09]],t<.42?paint.gold:hot);
+      polygon([[-.97,.09],[.2,.09],[.52,.42],[-.3,.66]],t<.46?main:edge);
+      if(t<.38)polygon([[-.76,-.02],[.34,-1],[.43,-.81]],white);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function paintedHit(){
     const cross=p.shape===0,pierce=p.shape===1,heavy=p.shape===2;
     const reach=.69+.31*strength;
@@ -101,6 +161,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
     });
     const radius=32+145*(1-(1-ramp(2,12))**2);
     glow(0,0,72+137*shock,edge,1.22*bulk);
+    if(paint)strikeTrails(1);
     // The passing tip compresses its shock into a vertical bow.
     if(shock){
       const rx=pierce?radius*.46:radius,ry=radius*(heavy?1.04:1);
@@ -157,8 +218,11 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
       burst(1.02,1.14,flash?white:dark);
       burst(1,1.04,flash?ink:main);
       burst(.92,.83,flash?ink:hot);
-      burst(.81,.65,white);
-      glow(0,0,body*1.55,hot,flash?0:.76);
+      if(paint&&!flash){
+        burst(.86,.60,paint.gold);
+        burst(.74,.35,white);
+      }else burst(.81,.65,white);
+      glow(0,0,body*1.55,hot,flash?0:paint?.34:.76);
     }
     if(!heavy&&f>=6){
       // In a thrust, the back of the streak overtakes the point. In a
@@ -175,6 +239,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
         ctx.restore();
       }
     }
+    if(paint)splinters(heading,1);
     // Each shard starts on a shoulder and keeps its momentum even as
     // the flash collapses. Heavier fragments fall in screen space.
     const debris=stream(71);
@@ -217,6 +282,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
     const center=(heavy?53:cross?41:48)*bulk*reach;
     const sparkle=smooth(1,3)*(1-smooth(5,10));
     glow(0,0,(64+148*burst)*reach,edge,1.16*after);
+    if(paint)strikeTrails(reach);
     glow(0,0,(54+82*burst)*reach,main,.74*after);
     if(sparkle>0){
       const intensity=(hotFrame?1:.87)*sparkle;
@@ -332,8 +398,9 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
         nib(.88,hot);
         star(1.16,.92,hot);
         if(f>=2){
-          star(1.02,.89,white);
-          glow(0,0,center*2.42,hot,.89);
+          if(paint)star(.91,.89,paint.gold);
+          star(paint?.56:1.02,paint?.77:.89,white);
+          glow(0,0,center*2.42,hot,paint?.41:.89);
           for(const tip of tips){
             const [x,y]=polar(tip.a,tip.len*.69);
             glow(x,y,center*.88,main,.49);
@@ -364,6 +431,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
         ctx.restore();
       }
     }
+    if(paint)splinters(heading,reach);
     // Splinters coast along the strike axis after the flash. The long-lived
     // fragments are kept on the same tracks even when fewer are drawn.
     const embers=stream(19);
@@ -385,6 +453,49 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
       const len=bits()**2*94+12;
       const h=bits()*8+2;
       flake(...polar(a,d),a+.15*t,len*k,h*k,t<.42?main:edge,t<.5?pale:main);
+    }
+  }
+
+  // Local coordinates here already include the ground projection. The
+  // reflected light lags the crest and sweeps across the near half first.
+  function ringWash(r,width){
+    const k=smooth(2,5)*(1-smooth(6,11));
+    if(!k)return;
+    const d=Math.max(1,r-width*.53);
+    ctx.save();ctx.globalAlpha*=k*.52;
+    const wash=line(0,-r,0,r,dark,main,hot);
+    for(let j=0;j<5;j++){
+      const a=phase+j*tau/5+.43*smooth(3,12);
+      const radius=d*(.9+.09*sin(j*12+phase));
+      crescent(0,0,radius,radius,a,1.58,Math.min(radius*.61,width*.94),wash);
+      crescent(0,0,radius,radius,a+.21,1.13,width*.16,hot);
+    }
+    ctx.restore();
+  }
+
+  // Use the same material samples as the silhouette. A detached circle
+  // would bridge holes in the eroding band and slide off the teeth.
+  function gild(samples,r,width){
+    const k=smooth(1,4)*(1-smooth(7,15));
+    if(!k)return;
+    const outer=[],inner=[];
+    const flush=()=>{
+      if(outer.length>1)polygon(outer.concat(inner.reverse()),paint.gold);
+      outer.length=inner.length=0;
+    };
+    for(const {x,y,h,dx,dy} of samples){
+      const a=Math.atan2(dy,dx);
+      const light=sin(5*a+phase-2*smooth(2,11))+.39*sin(13*a+phase)+dy*.36;
+      const w=Math.min(width*.145*clamp(light)*k,h*.25);
+      if(w<.1){flush();continue}
+      outer.push([x+w*.3*dx,y+w*.3*dy]);inner.push([x-w*dx,y-w*dy]);
+    }
+    flush();
+    for(let j=0;j<3;j++){
+      const a=phase+tau*j/3+.38*smooth(2,11);
+      const d=r+width*(.23+.12*sin(j+phase));
+      crescent(0,0,d,d,a,.84,width*.057*k,pale);
+      glint(...polar(a+.62,d),a+.62,(j?15:26)*k,white);
     }
   }
 
@@ -426,7 +537,8 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
       }
       stroke(0,1,46,0,edge);
       stroke(.04,1,39,1,main);
-      stroke(.19,1,25,2,shine);
+      if(paint)stroke(.13,1,26,2,paint.gold);
+      stroke(.19,1,paint?13:25,2,shine);
       stroke(.27,.92,4,16,pale);
       stroke(.47,.96,6,-29,main);
       if((sin(head)>0)===front){
@@ -439,6 +551,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
     if(orbit)comet(false);
     ctx.save();
     if(wave)ctx.scale(1.06,.54);
+    if(paint)ringWash(r,width);
     if(f<5){
       glow(0,0,r+69,main,1.16);
       disc(r*(f<2?.34:f===4?.33:1),f===1?dark:white);
@@ -500,7 +613,11 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
       }
     }
     samples.push(samples[0]);
-    for(const [ratio,color,cut] of [[1.08,dark,0],[1,main,0],[.72,hot,.32],[.54,shine,.53]]){
+    const layers=paint?[
+      [1.11,ink,0],[1,edge,0],[.86,line(0,-r,0,r,dark,main,hot),0],
+      [.64,line(0,-r,0,r,main,hot,pale),.22],[.33,line(0,-r,0,r,hot,pale,shine),.39]
+    ]:[[1.08,dark,0],[1,main,0],[.72,hot,.32],[.54,shine,.53]];
+    for(const [ratio,color,cut] of layers){
       let outer=[],inner=[];
       function flush(){
         if(outer.length>1)polygon(outer.concat(inner.reverse()),color);
@@ -513,6 +630,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
       }
       flush();
     }
+    if(paint)gild(samples,r,width);
     ctx.restore();
     if(orbit)comet(true);
 
@@ -642,6 +760,7 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
     }
     ctx.save();
     if(!orbit&&!crown)ctx.scale(1.07,.63);
+    if(paint)ringWash(radius,width);
     if(f<5){
       glow(0,0,58+radius,main,1.32*flare);
       disc(radius*(f<2?.26:f<4?.96:.39),f===0?main:white);
@@ -718,7 +837,9 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
       }
     }
     samples.push(samples[0]);
-    for(const [ratio,color,inset] of [[1.13,ink,.03],[1.05,edge,.022],[.94,bandColor,0],[.67,lift,.012],[.42,spec,.028]]){
+    const face=paint?line(0,-radius,0,radius,main,lift,pale):lift;
+    const light=paint?line(0,-radius,0,radius,hot,pale,spec):spec;
+    for(const [ratio,color,inset] of [[1.13,ink,.03],[1.05,edge,.022],[.94,bandColor,0],[.67,face,.012],[paint?.26:.42,light,.028]]){
       let outer=[],inner=[];
       function flush(){
         if(outer.length>1)polygon(outer.concat(inner.reverse()),color);
@@ -741,6 +862,9 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el}) {
         ribbon(a+.18,step*.53,inner+5,inner+5,width*.08*tail,hot,width*.31);
       }
     }
+    if(paint)gild(samples.map(({theta,outside,thickness})=>({
+      x:outside*cos(theta),y:outside*sin(theta),h:thickness,dx:cos(theta),dy:sin(theta)
+    })),radius,width);
     ctx.restore();
     if(orbit)orbitStroke(true);
     const pieces=stream(16);

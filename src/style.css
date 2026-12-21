@@ -280,19 +280,21 @@ h2{height:45px}
 
 /* Character references live on an independent preview surface. */
 #stage #character-mode:not(#random){width:auto;padding:0 10px;gap:6px}
-#stage #character-mode[aria-pressed=true],#try-look,#try-alt{background:#382d58;color:#e4daff;border-color:#7760b5}
+#stage #character-mode[aria-pressed=true],.looks button{background:#382d58;color:#e4daff;border-color:#7760b5}
 #title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scene{position:absolute;width:100%;height:calc(100% - 100px);cursor:grab;touch-action:none}
 #scene:active{cursor:grabbing}
 #scene:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
 #scene-tools{container-type:inline-size;background:#16171f;border-top:1px solid var(--border);padding:10px 16px}
 .cast-row,.layer-row,#cast,.layer-choice,.scene-zoom,.light-check{display:flex;align-items:center;gap:8px}
-#cast:empty,#try-look[hidden],#try-alt[hidden]{display:none}
+.cast-row{flex-wrap:wrap}
+.looks{display:flex;gap:inherit}
+#cast:empty,.looks button[hidden],.looks:not(:has(button:not([hidden]))){display:none}
 #scene-tools :is(button,select){height:31px;font-size:12px;gap:5px;padding:0 9px}
 #cast button{padding:0 8px 0 3px}
 #cast canvas{width:24px;height:24px;border-radius:5px;background:#484254}
 .cast-row small{margin-left:auto;color:#a2a1b7;white-space:nowrap}
-#try-look:hover,#try-alt:hover{background:#4b3b77}
+.looks button:hover{background:#4b3b77}
 .layer-row{margin-top:8px;gap:12px}
 .layer-choice{gap:2px}
 .layer-choice button:first-child{border-radius:7px 0 0 7px}
@@ -304,10 +306,10 @@ h2{height:45px}
 #relight{margin:0;accent-color:var(--solid)}
 #scene-tools #scene-reset{padding:0;width:30px}
 #scene-reset svg{width:14px}
-@container (max-width:800px){
+@container (max-width:895px){
   .cast-row small{display:none}
 }
-@container (max-width:620px){
+@container (max-width:695px){
   #cast span,#title span{display:none}
   #scene-tools #cast button{padding:0 3px}
   #stage #character-mode span{display:none}
@@ -319,7 +321,6 @@ h2{height:45px}
   #try-look i{display:none}
   #scene-tools #cast button{padding:0}
   #cast,#scene-tools .cast-row{gap:3px}
-  .cast-row{flex-wrap:wrap}
   .scene-zoom{gap:2px}
 }
 @media(max-width:760px){
