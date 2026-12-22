@@ -15,12 +15,14 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     {name:'游侠',crop:[716,136,458,1241],face:[939,301],looks:[
        {recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front']},
        {recipe:{type:8,shape:2,color:'#39b8cf',ink:true},layout:[-.084,0,89,.056,.17,88,'front']},
-       {recipe:{type:5,shape:1,color:'#38ac94',ink:true},layout:[-.145,0,87,.166,.015,67,'front']}
+       {recipe:{type:5,shape:1,color:'#38ac94',ink:true},layout:[-.145,0,87,.166,.015,67,'front']},
+       {recipe:{type:13,shape:2,color:'#9568ce',sustain:true},layout:[0,.014,72,0,0,117,'back']}
      ]},
     {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],looks:[
        {recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front']},
        {recipe:{type:3,shape:1,angle:14,color:'#9762da',ink:true},layout:[-.12,0,89,.08,-.16,67,'front']},
-       {recipe:{type:4,shape:0,color:'#e49a3c',ink:true},layout:[-.085,0,89,.173,-.045,41,'front']}
+       {recipe:{type:4,shape:0,color:'#e49a3c',ink:true},layout:[-.085,0,89,.173,-.045,41,'front']},
+       {recipe:{type:15,shape:0,color:'#47b9ce',shieldAction:'idle'},layout:[0,.011,70,0,0,120,'front']}
      ]},
     {name:'战士',crop:[1848,113,643,1257],face:[2114,251],looks:[
        {recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front']},

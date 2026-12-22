@@ -67,6 +67,37 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
     }
     poly(a.concat(b.reverse()),color,alpha);
   }
+  function jewel(x,y,a,h,w){
+    if(h<.2)return;
+    c.save();c.translate(x,y);c.rotate(a);
+    poly([[0,-h],[w,0],[0,h],[-w,0]],deep);
+    poly([[0,-h],[w,0],[0,h*.53],[-w,0]],colors.gold);
+    poly([[0,-h],[0,h*.28],[-w,0]],white);
+    poly([[0,-h*.53],[w*.49,0],[0,h*.46],[-w*.49,0]],main);
+    c.restore();
+  }
+
+  // The distant sky stays behind the opening. Narrow light bands move
+  // at different rates while the near rim rotates independently.
+  function sky(){
+    const rand=stream(81);
+    c.save();c.rotate(-.39);
+    for(let i=0;i<7;i++){
+      const y=rand()*310-155,phase=rand()*tau;
+      const band=(u,k)=>{
+        const x=360*u-180;
+        return [x,y+38*sin(5*u+phase+.33*sin(t))+k+flow(x,y)*23];
+      };
+      sweep(band,12+rand()*27,i%2?mid:main,.13);
+      sweep(band,1+rand()*5,i%2?colors.opal:light,.21);
+    }
+    for(let i=0;i<26;i++){
+      const x=rand()*278-139,y=rand()*330-165;
+      const h=(2+rand()*5)*(.55+.45*sin(t+i));
+      star(x,y,h,h*.63,i%3?pale:colors.gold);
+    }
+    c.restore();
+  }
   function flash(){
     const beam=sustain?.85+.13*sin(2*t):smooth(f,-1,5)*smooth(f,11,6);
     const kick=sustain?.2+.32*(1+sin(t)):smooth(f,5,9)*smooth(f,14,9);
@@ -86,7 +117,10 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
       const u=wrap(rand()+f/frames),x=(rand()-.5)*radius*1.94;
       const y=base-350*u,w=(1+rand()*4)*sin(PI*u)*fade;
       const h=(8+rand()*87)*(.26+beam)*(1-er*.7*grain(x,y));
-      poly([[x-w,y+h],[x-w*.6,y-h],[x+w,y-h*1.2],[x+w,y+h]],i%3?main:pale,.82);
+      if(colors){
+        const dx=warp*19*sin(i+t);
+        poly([[x,y+h],[x-w,y],[x+dx,y-h*1.2],[x+w,y]],i%3?light:colors.gold,.69*lift);
+      }else poly([[x-w,y+h],[x-w*.6,y-h],[x+w,y-h*1.2],[x+w,y+h]],i%3?main:pale,.82);
     }
     c.beginPath();c.moveTo(-radius,base);
     c.quadraticCurveTo(0,base-12,-12*beam,top);c.lineTo(12*beam,top);
@@ -103,7 +137,20 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         return [(r+k)*sin(a)*beam,base-u*(base-top)*.92+k*.43*cos(a)];
       };
       for(const [w,col] of [[19,mid],[13,light],[7,white]])sweep(at,w*beam,col);
+      if(colors){
+        sweep((u,k)=>at(u,k-21*beam),3*beam,colors.gold);
+        const v=wrap(f/frames+j/3);
+        jewel(...at(v,0),.23*sin(t+j),16*sin(PI*v)*beam,6*beam);
+      }
       for(let i=1;i<=2;i++)element?.emit(j*2+i,...at(i*.37,0),-PI/2,48*beam);
+    }
+    if(colors){
+      for(let i=0;i<12;i++){
+        const a=i*tau/12+t,r=radius*1.35;
+        const arc=(v,k)=>[(r+k)*cos(a+.48*v),base+(r*.24+k)*sin(a+.48*v)];
+        sweep(arc,i%3?1.7:3.5,colors.gold,fade);
+        jewel(...arc(.5,0),0,beam*(i%3?6:12),beam*4);
+      }
     }
     const y=sustain?base-166-46*cos(t):base-165*smooth(f,0,6)+30*smooth(f,8,12);
     halo(0,y,110,main,beam+kick);
@@ -145,6 +192,7 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
     }
     poly(outline,ink);
     c.save();c.clip();
+    if(colors)sky();
     halo(-38,56,110,mid,1.24);halo(36,-86,86,main,1.4);
     const rand=stream(2);
     for(let i=0;i<66;i++){
@@ -159,6 +207,12 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const tip=lip(u,side,21+h);
         poly([lip(u-.086,side,8),tip,lip(u+.014,side,17),lip(u+.08,side,7)],i%2?main:mid);
         poly([lip(u-.056,side,5),tip,lip(u+.012,side,9)],i%2?light:main);
+        if(colors){
+          const root=lip(u,side,12);
+          poly([root,tip,lip(u+.08,side,7)],i%2?deep:colors.opal,.68);
+          line([root,tip],1.8,colors.gold,gap);
+          if(i%3===1)jewel(...tip,.18*side,11*gap,5*gap);
+        }
         if(i%2)element?.emit(i+(side+1)*8,...lip(u,side,14),side===1?0:PI,45*gap);
       }
       const u=.49+side*(.27+.09*sin(t));
@@ -185,6 +239,18 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
     const grad=c.createRadialGradient(-20,20,0,0,0,radius);
     for(const [u,col] of [[0,ink],[.53,ink],[.88,deep],[1,main]])grad.addColorStop(u,col);
     c.beginPath();c.arc(0,0,radius,0,tau);paint(grad,.95);
+    if(colors){
+      c.save();c.clip();sky();
+      const well=c.createRadialGradient(-16,19,0,0,0,radius*.83);
+      well.addColorStop(0,ink);well.addColorStop(.44,ink);well.addColorStop(1,'transparent');
+      c.fillStyle=well;c.fillRect(-radius,-radius,radius*2,radius*2);
+      for(let i=0;i<5;i++){
+        const u=wrap(f/frames+i/5),r=radius*(1-.87*u);
+        const at=(v,k)=>polar(seed+u*2+v*3+i*2.4,r+k+5*sin(v*9+t));
+        sweep(at,2.6*sin(PI*u),colors.opal,.41);
+      }
+      c.restore();
+    }
     const rand=stream(3);
     for(let i=0;i<72;i++){
       const u=wrap(rand()+f/frames),a=rand()*tau+u*.83;
@@ -201,14 +267,26 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const tooth=er*(grain(144*cos(b),144*sin(b))-.5)*26;
         return polar(b,r+k+bend+tooth);
       };
-      sweep(at,depth?6:13,i%2?main:mid,depth?.35:.95);
+      sweep(at,depth?6:13,i%2?main:mid,depth?(colors?.17:.35):.95);
       if(!depth){
-        sweep(at,7,i%2?pale:light);
-        sweep(at,3,white);
+        sweep(at,7,i%2?pale:light,colors?.76:1);
+        sweep(at,colors?1.8:3,white);
         element?.emit(i,...at(.63,0),a+2,43);
       }
     }
     ring(0,0,radius-15,radius-15,2,light,.8);
+    if(colors){
+      // The gold frame turns against the flowing outer strokes.
+      for(let i=0;i<8;i++){
+        const a=i*PI/4+.09*sin(t+seed);
+        const at=(u,w)=>polar(a+u*PI/4,191+w-17*sin(PI*u)**2);
+        sweep(at,5,deep);sweep(at,2.6,colors.gold);
+        ring(0,0,194,194,1.6,pale,.8,a+.12,a+.67);
+        jewel(...polar(a,191),a+PI/2,i%2?15:26,i%2?7:12);
+        for(const side of [-1,1])
+          jewel(...polar(a+side*.086,185),a+PI/2,7,3);
+      }
+    }
     for(let i=0;i<5;i++){
       const a=i*tau/5-t+seed;
       ring(0,0,204,204,2,main,.9,a,a+.83);
@@ -388,9 +466,10 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
     c.globalAlpha*=action?sqrt(build):burst?build:build*fade;
     if(kind===0)bubble();
     else if(kind===1)honeycomb();
-    else if(action)emblem();
+    else if(action||colors)emblem();
     else fracture();
-    if(breaking)shatter();
+    if(breaking)shatter(f);
+    else if(colors&&burst&&!action)shatter(fractureClock());
     if(casting)assemble();
     if(action==='idle'||casting)return;
     halo(cx,cy,114,light,1.36*hit);
@@ -410,6 +489,56 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
       c.save();c.translate(x,y);c.rotate(a);
       poly([[-h,0],[0,h*.18],[h*.6,0],[0,-h*.18]],i%3?light:white);c.restore();
     }
+    // The centre stays clear. Reflection bands, a grazing rim and local
+    // impact light all use the same moving silhouette as the shield.
+    function film(outline,r,x,y){
+      c.save();path(outline);c.closePath();c.clip();
+      const wash=c.createRadialGradient(0,0,r*.28,0,0,r);
+      wash.addColorStop(0,'transparent');wash.addColorStop(.42,'transparent');wash.addColorStop(.73,mid);
+      wash.addColorStop(.89,light);wash.addColorStop(1,colors.opal);
+      paint(wash,.3);
+      const s=sin(t+seed);
+      for(const [offset,width,alpha] of [[-134,28,.15],[-99,5,.26],[128,17,.1]]){
+        const at=(u,k)=>[offset+14*s+(u-.5)*220+k+27*sin(u*PI),440*u-220];
+        sweep(at,width,white,alpha);
+      }
+      if(hit){
+        const spot=c.createRadialGradient(x,y,0,x,y,102);
+        spot.addColorStop(0,white);spot.addColorStop(.36,main);spot.addColorStop(1,'transparent');
+        c.beginPath();c.arc(x,y,102,0,tau);paint(spot,.61*hit);
+      }
+      if(energy&&kind!==0){
+        for(let i=0;i<2;i++){
+          const v=clamp(wave*1.22-i*.22),d=258*v;
+          const h=sin(PI*v)**.73;
+          ring(x,y,d,d,19*h,light,.23*h);
+          for(let j=0;j<4;j++){
+            const a=seed+j*PI/2+v*.86;
+            const at=(u,k)=>[x+(d+k)*cos(a+u*1.48),y+(d+k)*sin(a+u*1.48)];
+            sweep(at,5*h,j%2?white:colors.gold,h);
+          }
+        }
+      }
+      c.restore();
+    }
+
+    // On cast two points trace the actual perimeter in opposite directions.
+    // Once they meet the temporary lines fade, leaving the idle rim.
+    function stitch(outline){
+      if(!casting||f>=16)return;
+      const v=smooth(f,0,13),k=1-smooth(f,10,16),n=outline.length;
+      for(const side of [-1,1]){
+        const at=u=>{
+          const q=wrap(side*u*.5+(kind===0?.75:0))*n,i=Math.floor(q);
+          const [x,y]=outline[i],[X,Y]=outline[(i+1)%n];
+          return [x+(X-x)*(q-i),y+(Y-y)*(q-i)];
+        };
+        const points=Array.from({length:85},(_,i)=>at(v*i/84));
+        line(points,11,colors.gold,.56*k);line(points,4,white,k);
+        star(...at(v),34*k,21*k);
+      }
+    }
+
     function bubble(){
       const R=178+4*sin(t+seed);
       const bearing=atan2(cy,cx),axis=hypot(cx,cy)/R,z=sqrt(1-axis*axis);
@@ -418,10 +547,16 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const r=R+k-dent*(16+warp*22)+flow(70*cos(a),70*sin(a))*13;
         return polar(a,r);
       };
-      const grad=c.createRadialGradient(0,0,R*.32,0,0,R+4);
-      for(const [u,col] of [[0,main+'06'],[.68,main+'24'],[.96,main+'99'],[1,light]])grad.addColorStop(u,col);
       const outline=Array.from({length:161},(_,i)=>shell(tau*i/160));
-      poly(outline,grad);paint(main,1,5);
+      if(colors){
+        film(outline,R,cx,cy);
+        poly(outline,main,.045);paint(deep,.89,9);paint(light,1,4);
+        stitch(outline);
+      }else{
+        const grad=c.createRadialGradient(0,0,R*.32,0,0,R+4);
+        for(const [u,col] of [[0,main+'06'],[.68,main+'24'],[.96,main+'99'],[1,light]])grad.addColorStop(u,col);
+        poly(outline,grad);paint(main,1,5);
+      }
       c.save();c.clip();
       // Project circles about the contact normal onto the front hemisphere.
       // Occluded sections of a ripple disappear over the horizon.
@@ -431,6 +566,14 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const a=u*2.32,r=R*sin(a),x=R*axis*cos(a);
         const fov=Math.acos(max(-1,min(1,-R*z*cos(a)/max(.001,r*axis))));
         const intensity=sin(PI*u)**.55*(j===0?1:.47);
+        if(colors&&intensity>.01){
+          const at=(v,k)=>{
+            const b=PI-fov+2*fov*v;
+            return [x+(r+k)*z*cos(b),(r+k)*sin(b)];
+          };
+          sweep(at,22*intensity,light,.26*intensity,84);
+          sweep(at,5*intensity,colors.gold,intensity,84);
+        }
         ring(x,0,r*z,r,7,main,intensity,PI-fov,PI+fov);
         ring(x,0,r*z,r,2,pale,intensity,PI-fov,PI+fov);
       }
@@ -443,9 +586,18 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         if(i%2)sweep(at,4,white);
         element?.emit(i,...at(.64,0),a+.64*span,41);
       }
+      if(colors){
+        for(let i=0;i<6;i++){
+          const a=i*PI/3+.12*sin(t);
+          const at=(u,k)=>shell(a+PI*u/3,k-5-9*sin(PI*u)**2);
+          sweep(at,2.7,colors.gold);
+          sweep((u,k)=>shell(a+u*.86+.09,k-38+13*sin(PI*u)),9,colors.opal,.34);
+          jewel(...shell(a),a+PI/2,i%3?12:20,7);
+        }
+      }
       // Broad asymmetric reflection lobes live on the moving outline.
-      for(const a of [3.66,1.11]){
-        sweep((u,k)=>shell(a+u*.65,k-32+12*sin(PI*u)),13,white,.9);
+      for(const a of [3.66,colors?.31:1.11]){
+        sweep((u,k)=>shell(a+u*.65,k-32+12*sin(PI*u)),colors?9:13,white,colors?.73:.9);
         const pos=shell(a+.28,-17);
         halo(...pos,41,main);star(...pos,24,17);
       }
@@ -454,7 +606,8 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
       const radius=191+6*sin(t);
       c.save();c.transform(.91,-.1,0,1,-8*hit,0);
       const edge=hexagon(0,0,radius);
-      poly(edge,main,.09);c.save();c.clip();
+      if(colors)film(edge,radius,31,-16);
+      poly(edge,main,colors?.034:.09);c.save();c.clip();
       // Neighbouring cells light up in order of distance to the hit.
       for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
         const x=52*(i+j*.5),y=45*j;
@@ -470,15 +623,20 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const axis=lightUp*warp*.17;
         const tile=hexagon(x+(x-31)*axis,y+(y+16)*axis,r);
         const alpha=clamp(.36+lightUp*.55+.27*dist/210-er*rough*.5);
-        poly(tile,main,alpha*(.22+.53*lightUp));
+        poly(tile,main,alpha*((colors?.08:.22)+.53*lightUp));
         paint(lightUp>.65?white:main,alpha,1.8+lightUp*2);
-        poly([tile[0],tile[1],tile[2],[x,y]],light,alpha*.26);
+        poly([tile[0],tile[1],tile[2],[x,y]],light,alpha*(colors?.16:.26));
+        if(colors){
+          line([tile[5],tile[0],tile[1]],2.1,colors.gold,alpha*(.42+lightUp));
+          poly([tile[2],tile[3],tile[4],[x,y]],colors.opal,.28*response);
+        }
       }
       c.restore();
       line([...edge,edge[0]],9,mid);
       line([...edge,edge[0]],4,light);
       const inner=hexagon(0,0,radius-12);
-      line([...inner,inner[0]],1.5,main);
+      line([...inner,inner[0]],1.5,colors?.gold??main);
+      if(colors)stitch(edge);
       for(let i=0;i<6;i++){
         const [x,y]=edge[i],[x2,y2]=edge[(i+1)%6];
         const dx=x2-x,dy=y2-y;
@@ -486,6 +644,10 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const s=.5+.5*sin(t+i*PI/3);
         sweep((u,k)=>at(u,k+10),5+4*s,main,.78);
         sweep((u,k)=>at(u,k),5*s,white);
+        if(colors){
+          jewel(x,y,atan2(y,x)+PI/2,20,8);
+          jewel(...at(.5,-6),atan2(dy,dx),10,4);
+        }
         star(x,y,10+s*14,10);
         element?.emit(i,...at(.48,2),atan2(-dx,dy),50);
       }
@@ -497,7 +659,7 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
       for(let i=0;i<6;i++){
         const a=seed+i*tau/6+v*1.24;
         const at=(u,w)=>polar(a+.92*u,r+w);
-        sweep(at,11*k,main);sweep(at,5*k,white);
+        sweep(at,11*k,main);sweep(at,5*k,colors?.gold??white);
         star(...at(.94,0),28*k,11*k);
       }
       for(let i=0;i<24;i++){
@@ -509,38 +671,58 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
     }
     function emblem(){
       const shell=crest.concat([crest[0]]);
-      poly(crest,main,.14+.14*hit);
+      if(colors)film(crest,187,cx,cy);
+      poly(crest,main,(colors?.055:.14)+.14*hit);
       c.save();c.clip();
-      poly([[0,-199],[0,205],[165,-114]],main,.15);
+      poly([[0,-199],[0,205],[165,-114]],main,colors?.06:.15);
       line(shell,24,mid);line(shell,14,main);line(shell,6,pale);
-      line(shell.map(([x,y])=>[x*.86,y*.86]),3,light);
+      line(shell.map(([x,y])=>[x*.86,y*.86]),3,colors?.gold??light);
       for(const side of [-1,1]){
-        poly([[0,119],[114*side,-56],[42*side,-16],[0,-111]],light,.79);
-        poly([[0,83],[75*side,-23],[0,11]],main);
+        if(colors){
+          c.save();c.scale(side,1);
+          // Split feathers leave windows of clear glass around the gem.
+          for(let i=0;i<3;i++){
+            const y=i*26,h=1-i*.21;
+            const at=(u,w)=>[13+112*h*u,-16+y+45*u-(108-i*19)*u*u+w];
+            sweep(at,18*h,deep,.88);sweep(at,14*h,light,.94);
+            sweep((u,w)=>at(u,w-7*h),4*h,colors.gold);
+          }
+          line([[0,134],[83,45],[113,-15]],2,colors.gold,.86);
+          line([[0,-140],[95,-102],[121,-58]],2,light,.84);
+          jewel(90,-102,.37,13,6);
+          c.restore();
+        }else{
+          poly([[0,119],[114*side,-56],[42*side,-16],[0,-111]],light,.79);
+          poly([[0,83],[75*side,-23],[0,11]],main);
+        }
       }
+      if(colors)jewel(0,0,0,102,33);
       const sheen=wrap(f/frames+seed)*540-270;
-      poly([[sheen-130,-200],[sheen-24,-200],[sheen+130,200],[sheen+24,200]],pale,.18);
-      ring(cx,cy,264*wave,264*wave,6,light,energy);
-      star(0,-18,82+8*cos(t),40);c.restore();
+      poly([[sheen-130,-200],[sheen-24,-200],[sheen+130,200],[sheen+24,200]],pale,colors?.1:.18);
+      if(!colors)ring(cx,cy,264*wave,264*wave,6,light,energy);
+      star(0,-18,(colors?42:82)+8*cos(t),colors?24:40);c.restore();
+      if(colors)stitch(crest);
       for(let i=0;i<crest.length;i++){
         const [x,y]=crest[i],a=atan2(y,x);
         const r=clamp(1-er*grain(x,y));
+        if(colors)jewel(x,y,a+PI/2,16,7);
         star(x,y,(7+10*r)*(1+.4*sin(i+t)),5+flow(x,y)*5);
         element?.emit(i,x,y,a,47);
       }
     }
     // Cut the actual rendered shield into shared-edge pieces, preserving
     // its reflections, hexagons and element attachments on the shards.
-    function shatter(){
-      if(f<=2)return;
+    function shatter(clock){
+      if(clock<=2)return;
       const source=document.createElement('canvas'),size=c.canvas.width;
       source.width=source.height=size;
       source.getContext('2d').drawImage(c.canvas,0,0);
       const inv=c.getTransform().inverse();
       c.save();c.resetTransform();c.clearRect(0,0,size,size);c.restore();
       const rng=stream(37);
-      const sites=Array.from({length:45},(_,i)=>{
-        const a=i*2.4+seed+.43*rng(),r=14+192*(i/45)**.75;
+      const count=colors?34+Math.round(er*26):45;
+      const sites=Array.from({length:count},(_,i)=>{
+        const a=i*2.4+seed+(colors?1.06:.43)*rng(),r=14+192*(i/count)**(colors?1.16:.75);
         return [cx*(1-r/220)+cos(a)*r,cy*(1-r/220)+sin(a)*r];
       });
       const bounds=[[-320,-320],[320,-320],[320,320],[-320,320]];
@@ -550,18 +732,31 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
         const pts=cell(x,y,sites,bounds);
         const dist=hypot(x-cx,y-cy),a=atan2(y-cy,x-cx);
         const delay=dist*.014+er*grain(x,y)*1.7;
-        const crack=smooth(f,2+delay,4+delay),fly=ramp(f,5+delay,18+delay*.24);
+        const crack=smooth(clock,2+delay,4+delay),fly=ramp(clock,5+delay,18+delay*.24);
         const spread=fly*(74+146*rng())*(.66+er*.7);
         const k=1-smooth(fly,.14,1);
         if(k<=0)continue;
-        c.save();c.translate(x+spread*cos(a),y+spread*sin(a)+86*fly*fly);
-        c.rotate((rng()-.5)*fly*(3+warp*9));c.scale(k,k);c.translate(-x,-y);
+        // As fragments turn edge-on, the rim flashes and the wide face
+        // narrows. The closest pieces separate first along the impact normal.
+        const turn=colors?fly*(2.2+4.7*grain(x,y)):0;
+        const facing=cos(turn);
+        c.save();c.translate(x+spread*cos(a),y+spread*sin(a)+(colors?131:86)*fly*fly);
+        c.rotate((rng()-.5)*fly*(3+warp*9));c.scale(k*(colors?max(.055,Math.abs(facing)):1),k);c.translate(-x,-y);
         path(pts);c.closePath();c.clip();
         c.save();c.transform(inv.a,inv.b,inv.c,inv.d,inv.e,inv.f);
         c.globalAlpha=1;c.drawImage(source,0,0);c.restore();
         // The inner face ends just inside the physical rim.
         path(rim);c.clip();
-        poly(pts,main,.16*crack);paint(light,crack,5);paint(white,crack,1.7);
+        if(colors){
+          const shine=1-Math.abs(facing);
+          const facet=c.createLinearGradient(x-21,y-24,x+21,y+24);
+          facet.addColorStop(0,colors.opal);facet.addColorStop(.49,main);
+          facet.addColorStop(.5,mid);facet.addColorStop(1,deep);
+          poly(pts,facet,(.24+.48*shine)*crack);
+          paint(colors.gold,crack,5);paint(white,crack,1.7+3*shine);
+        }else{
+          poly(pts,main,.16*crack);paint(light,crack,5);paint(white,crack,1.7);
+        }
         c.restore();
       }
     }
@@ -588,15 +783,18 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
       }
       return pts;
     }
+    function fractureClock(){
+      // Restore through frame zero. The second impact lands on a closed crest.
+      const phase=(f+16)%frames;
+      return sustain?15*smooth(phase,0,8)*smooth(phase,20,9):f;
+    }
     function fracture(){
       const sites=Array.from({length:32},(_,i)=>{
         const a=i*2.4+seed+rand()*.78,r=12+166*(i/32)**.78;
         return [cx+cos(a)*r,cy+sin(a)*r];
       });
       const shell=crest.concat([crest[0]]);
-      // Restore through frame zero. The second impact lands on a closed crest.
-      const phase=(f+16)%frames;
-      const clock=sustain?15*smooth(phase,0,8)*smooth(phase,20,9):f;
+      const clock=fractureClock();
       for(let i=0;i<sites.length;i++){
         const [x,y]=sites[i],pts=cell(x,y,sites,crest);
         if(pts.length<3)continue;

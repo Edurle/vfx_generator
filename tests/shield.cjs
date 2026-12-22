@@ -6,8 +6,8 @@ module.exports=async function checkShield(page,dir,download,exportAll){
   await page.evaluate(()=>{
     const canvas=document.createElement('canvas');canvas.width=canvas.height=180;
     const blank=canvas.toDataURL();
-    for(const shape of [0,1,2])for(const element of [undefined,'fire','ice','volt']){
-      const params={...FX.initial,type:15,color:FX.defaultColors[15],angle:-17,shape,element};
+    for(const fantasy of [false,true])for(const shape of [0,1,2])for(const element of [undefined,'fire','ice','volt']){
+      const params={...FX.initial,type:15,color:FX.defaultColors[15],angle:-17,shape,element,fantasy};
       function pose(shieldAction,frame){
         FX.draw(canvas,{...params,shieldAction,sustain:shieldAction==='idle'},frame);
         return canvas.toDataURL();
@@ -23,6 +23,24 @@ module.exports=async function checkShield(page,dir,download,exportAll){
       const stages=['spawn','idle','hit','break'].map(a=>pose(a,7));
       if(stages.includes(blank)||new Set(stages).size!==4||pose('break',7)!==stages[3])
         throw Error('Shield stage or seek '+[shape,element]);
+      if(fantasy&&!element){
+        const sample=(action,frame)=>{
+          FX.draw(canvas,{...params,angle:0,shieldAction:action,glow:0},frame);
+          return canvas.getContext('2d').getImageData(0,0,180,180).data;
+        };
+        const idle=sample('idle',4),hit=sample('hit',4),broken=sample('break',13);
+        const [x,y]=[[104,-64],[20,-19],[14,-29]][shape];
+        let clear=0,solid=0,loss=0,flash=0;
+        for(let i=3;i<idle.length;i+=4){
+          const dx=(i>>2)%180-90,dy=Math.floor(i/720)-90;
+          if(Math.hypot(dx,dy)<42&&idle[i]<100)clear++;
+          if(idle[i]>180)solid++;
+          if(idle[i]>180&&broken[i]<40)loss++;
+          if(Math.hypot(dx-x*.34,dy-y*.34)<9)flash+=hit[i]-idle[i];
+        }
+        if(clear<2300||solid<290||loss<solid*.5||flash<1800)
+          throw Error('Shield transparency, impact or break '+[shape,clear,solid,loss,flash]);
+      }
     }
   });
   const selected=()=>page.getAttribute('#shield-actions [aria-pressed=true]','data-action');
@@ -47,5 +65,5 @@ module.exports=async function checkShield(page,dir,download,exportAll){
   await page.selectOption('#format','shield-pack');
   await download('#go','shield-pack.zip');
   await page.click('#shield-legacy');
-  console.log('Shield joins across 3 shapes and 4 styles, recipes, undo and exports passed');
+  console.log('Shield joins across 3 shapes, 2 palettes and 4 elements, recipes, undo and exports passed');
 };
