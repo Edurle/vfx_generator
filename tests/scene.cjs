@@ -17,7 +17,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       }
       return sum;
     }
-    for(const type of [0,2,3,6,7,8,9,12,16,17,18])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
+    for(const type of [0,2,3,6,7,8,9,12,16,17,18,19,20,21])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type]};
       function draw(f,settings){
         FX.draw(c,{...recipe,...settings},f);
@@ -54,7 +54,9 @@ module.exports=async function checkScene(page,dir,download,exportAll){
         if(massAboveGround(a)<massAboveGround(draw(15))*2)
           throw Error('Rock spires must separate and drop');
       }
-      if(type===12){
+      if(type===20&&(coverage(3,true)<=coverage(9,true)*3||coverage(13)===0))
+        throw Error('Muzzle core must die before the smoke '+shape);
+      if(type===12||type===21){
         const centerX=pixels=>{
           let x=0,mass=0;
           for(let i=3;i<pixels.length;i+=4){
@@ -62,7 +64,9 @@ module.exports=async function checkScene(page,dir,download,exportAll){
           }
           return x/mass;
         };
-        if(!(centerX(b)>centerX(a)+18&&centerX(draw(15))>centerX(b)))
+        if(type===21&&!(centerX(a)>centerX(draw(2))+10&&centerX(b)>centerX(a)+10))
+          throw Error('Trail must travel along the path '+shape);
+        if(type===12&&!(centerX(b)>centerX(a)+18&&centerX(draw(15))>centerX(b)))
           throw Error('Missile and wake should advance toward impact '+[shape,ink]);
       }
       if(type===8){
@@ -78,7 +82,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
           throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(settings)]);
       }
     }
-    for(const type of [4,5,7,8,10,11,13,15,17,18])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
+    for(const type of [4,5,7,8,10,11,13,15,17,18,19,21])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type],sustain:true};
       if(type===15)recipe.shieldAction='idle';
       function render(f,extra){
@@ -116,10 +120,10 @@ module.exports=async function checkScene(page,dir,download,exportAll){
         throw Error('Fantasy release or random access failed '+[type,shape,ink]);
     }
   });
-  console.log('Fantasy controls, transparency, rock and missile motion, releases and 192 fantasy loop joins passed');
+  console.log('Fantasy controls, transparency, motion, releases and 216 fantasy loop joins passed');
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=c.height=156;
-    for(let type=0;type<=18;type++)for(const shape of [0,1,2]){
+    for(let type=0;type<FX.names.length;type++)for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],fantasy:true};
       function render(f,extra={}){
         FX.draw(c,{...p,...extra},f);return c.toDataURL();
@@ -138,8 +142,10 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     return c.toDataURL().split(',')[1];
   });
   assert.ok(await page.isVisible('#art-style'));
-  await page.locator('#library button').nth(19).click();
-  assert.ok(!await page.isVisible('#art-style'));
+  for(const type of [19,20,21]){
+    await page.locator('#library button').nth(type).click();
+    assert.ok(await page.isVisible('#art-style'));
+  }
   await page.locator('#library button').nth(1).click();
   await page.check('#reverse');
   await page.click('#fantasy');
@@ -165,14 +171,19 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       // Keep rapid recipe saves below Chromium's burst download limit.
       if(i)await page.waitForTimeout(1000);
       await page.locator('#cast button').nth(i).click();
-      const fifth=['heal-loop','nature',null,'rock'][i];
-      assert.equal(await page.isVisible('#try-fifth'),!!fifth);
-      if(fifth){
-        await page.click('#try-fifth');
-        assert.equal(await page.inputValue('#scene-order'),i===3?'front':'back');
-        await download('#save','fifth-study.json');
-        assert.deepEqual(JSON.parse(read('fifth-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+fifth+'.json')));
+      const sixth=['shadow-loop','trail',null,null][i];
+      assert.equal(await page.isVisible('#try-sixth'),!!sixth);
+      if(sixth){
+        await page.click('#try-sixth');
+        assert.equal(await page.inputValue('#scene-order'),'front');
+        await download('#save','sixth-study.json');
+        assert.deepEqual(JSON.parse(read('sixth-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+sixth+'.json')));
       }
+      const fifth=['heal-loop','nature','gunfire','rock'][i];
+      await page.click('#try-fifth');
+      assert.equal(await page.inputValue('#scene-order'),i>=2?'front':'back');
+      await download('#save','fifth-study.json');
+      assert.deepEqual(JSON.parse(read('fifth-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+fifth+'.json')));
       const fourth=['missile','teleport-loop','shield-idle-loop','smoke-loop'][i];
       await page.click('#try-fourth');
       assert.equal(await page.inputValue('#scene-order'),i===1?'back':'front');
@@ -217,7 +228,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   await page.click('#compare');
   assert.match(await page.textContent('#compare-effect'),/幻想手绘/);
   await page.click('#compare-apply');
-  for(const id of ['rock','nature','heal-loop','teleport-loop','shield-idle-loop','smoke-loop','missile','orb-loop','vortex-loop','ring','hit','liquid','explosion','ice','lightning',...ids]){
+  for(const id of ['shadow-loop','gunfire','trail','rock','nature','heal-loop','teleport-loop','shield-idle-loop','smoke-loop','missile','orb-loop','vortex-loop','ring','hit','liquid','explosion','ice','lightning',...ids]){
     const name='fantasy-'+id,file='examples/'+name+'.json';
     await page.click('#reset');await page.setInputFiles('#file',file);
     await page.waitForFunction(()=>document.querySelector('#fantasy').getAttribute('aria-pressed')==='true');
