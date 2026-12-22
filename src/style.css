@@ -295,6 +295,7 @@ h2{height:45px}
 #cast canvas{width:24px;height:24px;border-radius:5px;background:#484254}
 .cast-row small{margin-left:auto;color:#a2a1b7;white-space:nowrap}
 .looks button:hover{background:#4b3b77}
+.looks span::before{content:'试搭'}
 .layer-row{margin-top:8px;gap:12px}
 .layer-choice{gap:2px}
 .layer-choice button:first-child{border-radius:7px 0 0 7px}
@@ -310,6 +311,7 @@ h2{height:45px}
   .cast-row small{display:none}
 }
 @container (max-width:695px){
+  .looks button:not(#try-look) span::before{content:none}
   #cast span,#title span{display:none}
   #scene-tools #cast button{padding:0 3px}
   #stage #character-mode span{display:none}

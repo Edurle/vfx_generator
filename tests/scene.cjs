@@ -17,7 +17,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       }
       return sum;
     }
-    for(const type of [0,2,3,6,7,8,9,12])for(const shape of [0,1,2])for(const ink of [false,true]){
+    for(const type of [0,2,3,6,7,8,9,12,16,17,18])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type]};
       function draw(f,settings){
         FX.draw(c,{...recipe,...settings},f);
@@ -45,6 +45,15 @@ module.exports=async function checkScene(page,dir,download,exportAll){
       if(coverage(5)<=coverage(16)||draw(19).some(x=>x))
         throw Error('Incomplete release '+[type,shape,ink]);
       const a=draw(5),b=draw(10);
+      if(type===16&&shape===1){
+        const massAboveGround=image=>{
+          let mass=0;
+          for(let i=3;i<160*80*4;i+=4)mass+=image[i];
+          return mass;
+        };
+        if(massAboveGround(a)<massAboveGround(draw(15))*2)
+          throw Error('Rock spires must separate and drop');
+      }
       if(type===12){
         const centerX=pixels=>{
           let x=0,mass=0;
@@ -69,7 +78,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
           throw Error('Inactive fantasy control '+[type,shape,ink,Object.keys(settings)]);
       }
     }
-    for(const type of [4,5,7,8,10,11,13,15])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
+    for(const type of [4,5,7,8,10,11,13,15,17,18])for(const shape of [0,1,2])for(const ink of type>=13?[false]:[false,true]){
       const recipe={...FX.initial,type,shape,ink,fantasy:true,color:FX.defaultColors[type],sustain:true};
       if(type===15)recipe.shieldAction='idle';
       function render(f,extra){
@@ -107,10 +116,10 @@ module.exports=async function checkScene(page,dir,download,exportAll){
         throw Error('Fantasy release or random access failed '+[type,shape,ink]);
     }
   });
-  console.log('Fantasy controls, orb, smoke and water transparency, missile motion, releases and 168 fantasy loop joins passed');
+  console.log('Fantasy controls, transparency, rock and missile motion, releases and 192 fantasy loop joins passed');
   const png=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=c.height=156;
-    for(const type of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15])for(const shape of [0,1,2]){
+    for(let type=0;type<=18;type++)for(const shape of [0,1,2]){
       const p={...FX.initial,type,shape,color:FX.defaultColors[type],fantasy:true};
       function render(f,extra={}){
         FX.draw(c,{...p,...extra},f);return c.toDataURL();
@@ -129,7 +138,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     return c.toDataURL().split(',')[1];
   });
   assert.ok(await page.isVisible('#art-style'));
-  await page.locator('#library button').nth(16).click();
+  await page.locator('#library button').nth(19).click();
   assert.ok(!await page.isVisible('#art-style'));
   await page.locator('#library button').nth(1).click();
   await page.check('#reverse');
@@ -153,7 +162,17 @@ module.exports=async function checkScene(page,dir,download,exportAll){
     await page.waitForSelector('#cast button:nth-child(4)');
     await checkLayout();
     for(let i=0;i<4;i++){
+      // Keep rapid recipe saves below Chromium's burst download limit.
+      if(i)await page.waitForTimeout(1000);
       await page.locator('#cast button').nth(i).click();
+      const fifth=['heal-loop','nature',null,'rock'][i];
+      assert.equal(await page.isVisible('#try-fifth'),!!fifth);
+      if(fifth){
+        await page.click('#try-fifth');
+        assert.equal(await page.inputValue('#scene-order'),i===3?'front':'back');
+        await download('#save','fifth-study.json');
+        assert.deepEqual(JSON.parse(read('fifth-study.json')),JSON.parse(fs.readFileSync('examples/fantasy-'+fifth+'.json')));
+      }
       const fourth=['missile','teleport-loop','shield-idle-loop','smoke-loop'][i];
       await page.click('#try-fourth');
       assert.equal(await page.inputValue('#scene-order'),i===1?'back':'front');
@@ -198,7 +217,7 @@ module.exports=async function checkScene(page,dir,download,exportAll){
   await page.click('#compare');
   assert.match(await page.textContent('#compare-effect'),/幻想手绘/);
   await page.click('#compare-apply');
-  for(const id of ['teleport-loop','shield-idle-loop','smoke-loop','missile','orb-loop','vortex-loop','ring','hit','liquid','explosion','ice','lightning',...ids]){
+  for(const id of ['rock','nature','heal-loop','teleport-loop','shield-idle-loop','smoke-loop','missile','orb-loop','vortex-loop','ring','hit','liquid','explosion','ice','lightning',...ids]){
     const name='fantasy-'+id,file='examples/'+name+'.json';
     await page.click('#reset');await page.setInputFiles('#file',file);
     await page.waitForFunction(()=>document.querySelector('#fantasy').getAttribute('aria-pressed')==='true');

@@ -10,13 +10,15 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
        {recipe:{type:14,shape:1,angle:-10,color:'#9967c0'},layout:[0,.03,87,0,-.045,96,'back']},
        {recipe:{type:9,shape:1,color:'#65c5e7',ink:true},layout:[-.12,0,87,.12,.17,76,'front']},
        {recipe:{type:0,shape:1,color:'#a073cf',ink:true},layout:[0,0,87,0,.015,104,'back']},
-       {recipe:{type:12,shape:2,color:'#a468d7',ink:true},layout:[-.22,0,87,.155,-.03,69,'front']}
+       {recipe:{type:12,shape:2,color:'#a468d7',ink:true},layout:[-.22,0,87,.155,-.03,69,'front']},
+       {recipe:{type:18,shape:2,color:'#45cfa0'},layout:[0,.029,71,0,-.014,119,'back']}
      ]},
     {name:'游侠',crop:[716,136,458,1241],face:[939,301],looks:[
        {recipe:{type:11,shape:1,angle:-18,color:'#499471',ink:true},layout:[-.06,0,89,.035,.09,91,'front']},
        {recipe:{type:8,shape:2,color:'#39b8cf',ink:true},layout:[-.084,0,89,.056,.17,88,'front']},
        {recipe:{type:5,shape:1,color:'#38ac94',ink:true},layout:[-.145,0,87,.166,.015,67,'front']},
-       {recipe:{type:13,shape:2,color:'#9568ce',sustain:true},layout:[0,.014,72,0,0,117,'back']}
+       {recipe:{type:13,shape:2,color:'#9568ce',sustain:true},layout:[0,.014,72,0,0,117,'back']},
+       {recipe:{type:17,shape:0,color:'#75ad52'},layout:[0,0,80,0,.06,116,'back']}
      ]},
     {name:'机械师',crop:[1250,150,526,1218],face:[1556,284],looks:[
        {recipe:{type:10,shape:0,color:'#d96429',ink:true},layout:[-.08,0,89,.09,-.145,45,'front']},
@@ -28,7 +30,8 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
        {recipe:{type:1,shape:1,angle:15,color:'#bc3741',ink:true},layout:[-.04,0,88,.05,.045,90,'front']},
        {recipe:{type:6,shape:1,color:'#ef592a',ink:true},layout:[-.056,0,87,.05,.01,108,'back']},
        {recipe:{type:2,shape:0,color:'#dd5831',ink:true},layout:[-.084,0,87,.055,.128,60,'front']},
-       {recipe:{type:7,shape:0,color:'#c59571',ink:true},layout:[0,0,84,0,.294,95,'front']}
+       {recipe:{type:7,shape:0,color:'#c59571',ink:true},layout:[0,0,84,0,.294,95,'front']},
+       {recipe:{type:16,shape:1,color:'#ca8243'},layout:[-.21,0,84,.155,.16,86,'front']}
      ]}
   ];
   const actor={},fx={},glow=document.createElement('canvas');
@@ -110,7 +113,11 @@ function createScene({$,view,pressed,progress,toast,toggle,onTry}){
     looks.forEach((button,i)=>{
       const look=person.looks?.[i];
       button.hidden=!look;
-      if(look)button.querySelector('span').textContent='试搭'+FX.names[look.recipe.type];
+      if(look){
+        const name=FX.names[look.recipe.type];
+        button.setAttribute('aria-label','试搭'+name);
+        button.querySelector('span').textContent=name;
+      }
     });
     draw();
   }

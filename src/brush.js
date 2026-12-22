@@ -1,5 +1,5 @@
 // Shared frame-local drawing tools. The caller owns canvas save/restore.
-function effectBrush(c,p,f,{random,noise,clamp,frames,sustain},dir){
+function effectBrush(c,p,f,{random,noise,clamp,frames,sustain,paint},dir){
   const {PI,sin,cos,hypot,min,max}=Math,tau=2*PI;
   const t=tau*f/frames,shape=p.shape,power=p.force/100,warp=p.warp/100,er=p.erosion/100;
   const stream=i=>random(24989*p.seed+5171*i+87*p.type);
@@ -16,8 +16,9 @@ function effectBrush(c,p,f,{random,noise,clamp,frames,sustain},dir){
   const hi=max(r,g,b),d=hi-min(r,g,b);
   const hue=d?60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d):0;
   const tint=(offset,value,sat=100)=>'hsl('+(hue+offset)+' '+min(sat,d*235)+'% '+value+'%)';
-  const main=p.color,white='#fff',ink=tint(-dir*28,12,39),deep=tint(-dir*17,26,66);
-  const shade=tint(-dir*11,40,78),light=tint(dir*17,69),pale=tint(dir*29,88);
+  const main=paint?.body??p.color,white=paint?.ivory??'#fff';
+  const ink=paint?.ink??tint(-dir*28,12,39),deep=paint?.shadow??tint(-dir*17,26,66);
+  const shade=paint?.dark??tint(-dir*11,40,78),light=paint?.face??tint(dir*17,69),pale=paint?.light??tint(dir*29,88);
   c.rotate(p.angle*PI/180);
   const scale=.8+.24*power;
   c.scale(scale,scale);
