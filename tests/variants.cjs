@@ -35,10 +35,14 @@ module.exports=async function checkVariants(page,dir){
       if(FX.supportsLoop(type))base.sustain=!!level;
       let previous=[];
       for(let i=0;i<100;i++){
+        base.texture=i%Textures.names.length;
         const batch=variantBatch(base,previous);
+        if(new Set([base,...batch].map(p=>p.texture)).size!==Textures.names.length)
+          throw Error('missing texture in variant batch');
         const seeds=new Set([base,...previous,...batch].map(p=>p.seed));
         if(seeds.size!==1+previous.length+5)throw Error('duplicate seed');
         for(const p of batch){
+          if(!Number.isInteger(p.texture)||!Textures.names[p.texture])throw Error('invalid texture');
           if(p.type!==type||p.fps!==60||p.sustain!==base.sustain)throw Error('playback changed');
           for(const k of ['force','warp','erosion','glow','angle','seed']){
             const [a,b]=k==='angle'?[-180,180]:k==='seed'?[1,999999]:[0,100];

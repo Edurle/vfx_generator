@@ -58,8 +58,8 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el,paint:colors
     const pickup=frame<2?sin(PI*u/end)**2*(frame===0?.052:.098):0;
     const cap=1-pow(1-clamp((end-u)/(.33*(1-end)+.015)),1.6);
     const trailing=clamp((u-tail)/(.24+.08*decay));
-    const dissolve=noise(p.texture?'36R':'34R',u*235+seedPhase*31,52+31*sin(u*7));
-    const wobble=.065*sin(u*13+seedPhase)+.08*(noise('17_NR',u*102,seedPhase*20)-.5);
+    const dissolve=noise(p.texture,u*235+seedPhase*31,52+31*sin(u*7));
+    const wobble=.065*sin(u*13+seedPhase)+.08*(noise('flowX',u*102,seedPhase*20)-.5);
     const thinning=clamp(1-(.85+breakUp*.54*dissolve)*ramp(4+u*5,13+u*5,frame));
     const relief=el?(el.volt ? .52 : el.fire ? .71 : .67)+el.edgeWave(angle(u))*(.26+.39*warp):1;
     return width*relief*(envelope*cap*(1-(1-trailing)**2)*(1+warp*wobble)*thinning+pickup);
@@ -230,7 +230,7 @@ function drawSlash(ctx, p, frame, {random, noise, clamp, element:el,paint:colors
     [.47,.30,1.03,6.4], [.663,.17,1.18,6.8], [.775,.16,1.4,7.3]
   ];
   for(const [i,[u,len,strength,at]] of holes.entries()){
-    const irregular=noise(p.texture?'36R':'34R',u*186,seedPhase*12);
+    const irregular=noise(p.texture,u*186,seedPhase*12);
     const a=u+(rng()-.5)*.023;
     const length=len*(.75+.25*rng());
     if(!breakUp||frame<=at||a+length>end||a+length<tail)continue;

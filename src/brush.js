@@ -10,8 +10,8 @@ function effectBrush(c,p,f,{random,noise,clamp,frames,sustain,paint},dir){
     const u=ramp(x,a,b);return u*u*(3-2*u);
   }
   const grow=sustain?1:ease(f,-1,5),fade=sustain?1:ease(f,19,9),life=grow*fade;
-  const grain=(x,y)=>noise(p.texture?'36R':'34R',x+phase*37,y)*(p.texture?1.28:1.65);
-  const flow=(x,y)=>warp*(noise('17_NR',x+phase*32+9*cos(t),y+9*sin(t))-.5);
+  const grain=(x,y)=>noise(p.texture,x+phase*37,y)*(p.texture?1.28:1.65);
+  const flow=(x,y)=>warp*(noise('flowX',x+phase*32+9*cos(t),y+9*sin(t))-.5);
   const [r,g,b]=p.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
   const hi=max(r,g,b),d=hi-min(r,g,b);
   const hue=d?60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d):0;

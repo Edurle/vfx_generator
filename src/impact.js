@@ -8,8 +8,8 @@ function drawImpact(ctx, p, f, {random,noise,clamp,polar,element:el,paint}) {
   const seed=p.seed*17497+p.type*431;
   const stream=id=>random(seed+id*104729);
   const phase=stream(0)()*tau;
-  const texture=(u,v)=>clamp(noise(p.texture?'36R':'34R',u+phase*25,v)*(p.texture?1.18:1.57));
-  const scatter=(u,v)=>warp*(noise('17_NR',u+phase*35,v)-.5);
+  const texture=(u,v)=>clamp(noise(p.texture,u+phase*25,v)*(p.texture?1.18:1.57));
+  const scatter=(u,v)=>warp*(noise('flowX',u+phase*35,v)-.5);
 
   const [r,g,b]=p.color.slice(1).match(/../g).map(c=>parseInt(c,16)/255);
   const hi=Math.max(r,g,b),delta=hi-Math.min(r,g,b);

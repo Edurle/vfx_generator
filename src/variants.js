@@ -18,6 +18,7 @@ function variantBatch(base,previous=[]){
     [46,16,24,44,-36],[92,33,40,88,24],[78,82,76,58,-68],
     [66,52,95,38,59],[97,67,19,74,8]
   ]);
+  const textures=shuffle(Textures.names.map((_,i)=>i).filter(i=>i!==base.texture));
   const used=new Set([base.seed,...previous.map(p=>p.seed)]);
   const vary=(value,target)=>Math.min(100,Math.round(value*.28+target*.72+Math.random()*8-4));
   return styles.map(([force,warp,erosion,glow,heading],i)=>{
@@ -27,7 +28,7 @@ function variantBatch(base,previous=[]){
     const shape=shapes[i];
     const upright=base.type===3||base.type>=7||(base.type===6&&(shape===0||base.shape===0))||([0,5].includes(base.type)&&(shape===2||base.shape===2));
     const turn=Math.round((heading+Math.random()*12-6)*(upright ? .3 : 1));
-    const recipe={...base,seed,shape,color:colors[i],texture:i%2?base.texture:1-base.texture,
+    const recipe={...base,seed,shape,color:colors[i],texture:i%2?base.texture:textures[(i/2)%textures.length],
       force:vary(base.force,force),warp:vary(base.warp,warp),erosion:vary(base.erosion,erosion),
       glow:vary(base.glow,glow),angle:(base.angle+turn+540)%360-180};
     if(base.type===1)recipe.reverse=i%2?!!base.reverse:!base.reverse;

@@ -9,8 +9,8 @@ function drawFluids(c,p,f,{clamp,random,noise,frames,sustain,element:el,paint}){
   const ramp=(a,b,x=f)=>clamp((x-a)/(b-a));
   const smooth=(a,b,x=f)=>{const k=ramp(a,b,x);return k*k*(3-2*k)};
   const ease=x=>1-(1-clamp(x))**3;
-  const grain=(x,y)=>clamp(noise(p.texture?'36R':'34R',x+seed*35,y)*(p.texture?1.28:1.64));
-  const field=(x,y)=>warp*(noise('17_NG',x+seed*23+cos(t)*8,y+sin(t)*8)-.5);
+  const grain=(x,y)=>clamp(noise(p.texture,x+seed*35,y)*(p.texture?1.28:1.64));
+  const field=(x,y)=>warp*(noise('flowY',x+seed*23+cos(t)*8,y+sin(t)*8)-.5);
   const [r,g,b]=p.color.slice(1).match(/../g).map(s=>parseInt(s,16)/255);
   const top=Math.max(r,g,b),d=top-Math.min(r,g,b);
   const hue=!d?0:60*(top===r?(g-b)/d:top===g?2+(b-r)/d:4+(r-g)/d);

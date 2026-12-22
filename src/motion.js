@@ -12,8 +12,8 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
   const rise=sustain?1:1-(1-ramp(f+1,0,6))**2;
   const end=sustain?0:smooth(f,7,19);
   const heat=rise*(1-end);
-  const grain=(x,y)=>noise(p.texture?'36R':'34R',seed*39+x,y)*(p.texture?1.28:1.65);
-  const flow=(x,y)=>warp*(noise('17_NR',x+34*seed+9*cos(t),y+9*sin(t))-.5);
+  const grain=(x,y)=>noise(p.texture,seed*39+x,y)*(p.texture?1.28:1.65);
+  const flow=(x,y)=>warp*(noise('flowX',x+34*seed+9*cos(t),y+9*sin(t))-.5);
   const [r,g,b]=p.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
   const high=max(r,g,b),d=high-min(r,g,b);
   const hue=!d?0:60*(high===r?(g-b)/d:high===g?2+(b-r)/d:4+(r-g)/d);
@@ -927,7 +927,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
         const bow=[-1,.99,.11][j];
         const y=seeking?([-29,32,0][j]*(1-v)+bow*(107+67*warp)*arc+20*sin(2*PI*v+j)*arc):
           fireball?-37*arc:0;
-        const bend=warp*(noise('17_NR',49*v+34*seed,31*j)-.5);
+        const bend=warp*(noise('flowX',49*v+34*seed,31*j)-.5);
         return [x,y+(lance?0:bend*19*arc)];
       };
       const angle=v=>{
@@ -1016,7 +1016,7 @@ function drawMotion(c,p,f,{random,noise,clamp,frames,sustain,element,paint}){
         const x=x0+(x1-x0)*v;
         const y=seeking?((j===0?80:j===1?-64:14)*(1-v)-lift*sin(PI*v)*(j?1:sin(PI*v*1.52))):
           (orb?-38:4)*sin(PI*v);
-        const bend=paint?warp*(noise('17_NR',46*v+34*seed,29*j)-.5):flow(46*v,29*j);
+        const bend=paint?warp*(noise('flowX',46*v+34*seed,29*j)-.5):flow(46*v,29*j);
         return [x,y+bend*22*sin(PI*v)];
       }
       const [x,y]=path(u),[X,Y]=path(u-.001);

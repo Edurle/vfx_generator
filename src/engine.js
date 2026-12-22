@@ -12,16 +12,7 @@ const FX = (() => {
     let n=seed;
     return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
   }
-  const maps=Object.fromEntries(Object.entries(window.localTextures||{}).map(
-    ([name,str])=>[name,Uint8Array.from(atob(str),c=>c.charCodeAt(0))]));
-  function noise(name,x,y){
-    const map=maps[name];
-    if(!map)return .5+.24*sin(x*.09+y*.16)+.25*cos(y*.05-x*.12);
-    const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
-    const sample=(a,b)=>map[(b&255)*256+(a&255)];
-    return ((1-v)*((1-u)*sample(i,j)+u*sample(i+1,j))+
-      v*((1-u)*sample(i,j+1)+u*sample(i+1,j+1)))/255;
-  }
+  const noise=Textures.sample;
   const supportsLoop=type=>[4,5,7,8,10,11,13,14,15,17,18,19,21].includes(type);
   const loopsByDefault=type=>supportsLoop(type)&&![8,13,15,17,21].includes(type);
   const shieldActions={spawn:'生成',idle:'常驻',hit:'受击',break:'碎裂'};
@@ -71,5 +62,5 @@ const FX = (() => {
     edge.addColorStop(0,'white');edge.addColorStop(1,'transparent');
     c.save();c.globalCompositeOperation='destination-in';c.fillStyle=edge;c.fillRect(0,0,size,size);c.restore();
   }
-  return {draw,frames,peak,shieldActions,holdsShield,supportsLoop,loopsByDefault,initial,names,defaultColors,hasMaps:Object.keys(maps).length===4};
+  return {draw,frames,peak,shieldActions,holdsShield,supportsLoop,loopsByDefault,initial,names,defaultColors};
 })();

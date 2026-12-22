@@ -112,7 +112,7 @@ const Elements=(()=>{
       const rand=random(seed+id*15391);
       const offset=rand(),q=t*(fire?2:1)+offset*tau;
       const u=wrap(f/frames*(ice?1:2)+offset);
-      const tex=noise(p.texture?'36R':'34R',offset*241,phase*39);
+      const tex=noise(p.texture,offset*241,phase*39);
       const ash=er*(.65+tex)*1.24;
       const scale=size*(.69+.38*power)*(.72+.4*rand());
       c.save();c.translate(x,y);c.rotate(angle);

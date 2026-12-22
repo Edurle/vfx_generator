@@ -6,8 +6,8 @@ function drawEnergy(c,p,frame,{random,noise,clamp,polar,frames,peak,sustain,elem
   const wrap=x=>x-Math.floor(x);
   const rise=sustain?1:1-(1-clamp((frame+.5)/(peak+.5)))**2;
   const end=sustain?0:clamp((frame-peak)/(frames-1-peak));
-  const grain=(x,y)=>noise(p.texture?'36R':'34R',x+offset,y)*(p.texture?1.25:1.7);
-  const flow=(x,y)=>warp*(noise('17_NR',x+offset+8*cos(t),y+8*sin(t))-.5);
+  const grain=(x,y)=>noise(p.texture,x+offset,y)*(p.texture?1.25:1.7);
+  const flow=(x,y)=>warp*(noise('flowX',x+offset+8*cos(t),y+8*sin(t))-.5);
   const [r,g,b]=p.color.slice(1).match(/../g).map(h=>parseInt(h,16)/255);
   const hi=Math.max(r,g,b),delta=hi-Math.min(r,g,b);
   const hue=delta===0?0:60*(hi===r?(g-b)/delta:hi===g?2+(b-r)/delta:4+(r-g)/delta);

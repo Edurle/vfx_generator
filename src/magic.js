@@ -11,8 +11,8 @@ function drawMagic(c,p,f,{random,noise,clamp,polar,frames,sustain,element,paint:
     const v=ramp(x,a,b);return v*v*(3-2*v);
   }
   const open=sustain?1:smooth(f,-1,5),fade=sustain?1:smooth(f,19,10);
-  const grain=(x,y)=>noise(p.texture?'36R':'34R',x+39*seed,y)*(p.texture?1.28:1.65);
-  const flow=(x,y)=>warp*(noise('17_NR',x+seed*32+12*cos(t),y+12*sin(t))-.5);
+  const grain=(x,y)=>noise(p.texture,x+39*seed,y)*(p.texture?1.28:1.65);
+  const flow=(x,y)=>warp*(noise('flowX',x+seed*32+12*cos(t),y+12*sin(t))-.5);
   const [r,g,b]=p.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
   const hi=max(r,g,b),d=hi-min(r,g,b);
   const hue=d?60*(hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d):0;

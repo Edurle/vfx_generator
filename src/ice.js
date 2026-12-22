@@ -8,7 +8,7 @@ function drawIce(c,p,f,{random,noise,clamp,element,paint}){
   const ramp=(x,a,b)=>clamp((x-a)/(b-a));
   const ease=(x,a,b)=>1-(1-ramp(x,a,b))**3;
   const smooth=(x,a,b)=>{const u=ramp(x,a,b);return u*u*(3-2*u)};
-  const iceMap=(x,y)=>clamp(noise(p.texture?'36R':'34R',x+seed*39,y)*(p.texture?1.28:1.64));
+  const iceMap=(x,y)=>clamp(noise(p.texture,x+seed*39,y)*(p.texture?1.28:1.64));
   const [r,g,b]=p.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
   const top=max(r,g,b),delta=top-min(r,g,b);
   const hue=!delta?0:60*(top===r?(g-b)/delta:top===g?2+(b-r)/delta:4+(r-g)/delta);

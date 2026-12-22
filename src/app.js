@@ -6,7 +6,7 @@ $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const palette=['紫电','冰蓝','烈焰','靛蓝','薄荷','蔷薇','琥珀','云灰','海蓝','霜青','焰红','风青','流金','幻紫','晨光','晶蓝','砂金','嫩芽','春泉','幽紫','炽橙','星蓝'];
 const labels={force:'力度',warp:'扭曲',erosion:'破碎',glow:'辉光',angle:'方向'};
 const bounds={type:[0,FX.names.length-1],shape:[0,2],force:[0,100],warp:[0,100],erosion:[0,100],glow:[0,100],
-  angle:[-180,180],texture:[0,1],seed:[1,999999]};
+  angle:[-180,180],texture:[0,Textures.names.length-1],seed:[1,999999]};
 const inkStyles={0:'破浪光环',1:'流光刃面',2:'瞬闪锋芒',3:'分支电弧',4:'流动光核',5:'翻卷旋臂',6:'翻卷爆焰',7:'层叠烟团',8:'翻卷浪花',9:'晶面折光',10:'流动火舌',11:'翻卷风带',12:'疾射尾焰'};
 const valid=recipe=>{
   if(!recipe||typeof recipe.color!=='string'||!/^#[0-9a-f]{6}$/i.test(recipe.color)||
@@ -121,21 +121,17 @@ function updateRange(key){
   const el=$('#'+key);el.value=p[key];progress(el);
   $('#v-'+key).textContent=p[key]+(key==='angle'?'°':'%');
 }
-['孔洞','斜纹'].forEach((name,i)=>{
+Textures.names.forEach((name,i)=>{
   const btn=makeButton('#textures',name,'<span>'+name+'</span>');
   const c=canvasIn(btn,92),ctx=c.getContext('2d');
-  const tex=window.localTextures?.[i?'36R':'34R'];
-  if(tex){
-    const data=atob(tex),img=ctx.createImageData(92,92);
-    for(let j=0;j<92*92;j++){
-      const v=data.charCodeAt((j%92)*2+Math.floor(j/92)*256);
-      img.data.set([v,v,v,255],j*4);
-    }
-    ctx.putImageData(img,0,0);
+  const img=ctx.createImageData(c.width,c.height);
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+    const v=Math.round(255*Textures.sample(i,x*1.5,y*1.5));
+    img.data.set([v,v,v,255],4*(y*c.width+x));
   }
+  ctx.putImageData(img,0,0);
   btn.onclick=()=>{showBreaks(true);change('texture',i)};
 });
-$('#fallback').hidden=FX.hasMaps;
 const thumbFrame=i=>i===9&&!p.sustain&&!FX.holdsShield(p)?18:i*2+1;
 const thumbnails=Array.from({length:10},(_,i)=>{
   const btn=makeButton('#strip','第 '+(i*2+1)+'–'+(i*2+2)+' 帧','');

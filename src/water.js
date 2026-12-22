@@ -74,8 +74,8 @@ function drawWater(c,p,f,{random,noise,clamp,frames,sustain,element:el,paint:col
   const wrap=x=>x-Math.floor(x);
   const ramp=(x,a,b)=>clamp((x-a)/(b-a));
   const smooth=(x,a,b)=>{const k=ramp(x,a,b);return k*k*(3-2*k)};
-  const grain=(x,y)=>noise(p.texture?'36R':'34R',x+seed*57,y)*(p.texture?1.25:1.64);
-  const flow=(x,y)=>warp*(noise('17_NG',x+seed*39+10*cos(t),y+10*sin(t))-.5);
+  const grain=(x,y)=>noise(p.texture,x+seed*57,y)*(p.texture?1.25:1.64);
+  const flow=(x,y)=>warp*(noise('flowY',x+seed*39+10*cos(t),y+10*sin(t))-.5);
   const [r,g,b]=p.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
   const high=max(r,g,b),delta=high-min(r,g,b);
   const hue=!delta?0:60*(high===r?(g-b)/delta:high===g?2+(b-r)/delta:4+(r-g)/delta);

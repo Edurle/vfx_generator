@@ -10,6 +10,7 @@ console.log(dir);
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];
+  page.on('request',req=>{if(req.url().endsWith('/local-textures.js'))errors.push('Legacy texture requested')});
   page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   page.on('console',e=>{if(e.type()==='error')console.log(e.text())});
   page.setDefaultTimeout(4000);
@@ -79,6 +80,7 @@ console.log(dir);
     ]);
     await result.saveAs(path.join(dir,file));
   }
+  await require('./textures.cjs')(page,dir,download);
   await download('#save','test.json');
   await page.click('#random');
   await page.setInputFiles('#file',path.join(dir,'test.json'));
@@ -345,7 +347,7 @@ console.log(dir);
         }
       }
       if(diff(samples[8],render(8))!==0)throw Error('out-of-order render');
-      for(const opt of [{seed:14},{warp:95},{force:0},{texture:0},{erosion:0}]){
+      for(const opt of [{seed:14},{warp:95},{force:0},{texture:0},{texture:2},{texture:3},{erosion:0}]){
         if(!diff(samples[8],render(8,opt)))throw Error('ineffective control '+JSON.stringify({type,shape,opt}));
       }
       if(!recipe.sustain)continue;
